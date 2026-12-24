@@ -36,6 +36,16 @@ void SetHintOpacity(double opacity);
 bool EditMode();
 void SetEditMode(bool on);
 
+// Receives the editor's serialized v2 profile JSON (UTF-8) and persists it, which
+// reloads the active profile (KeyBindProfiles.saveFromEditor over JNI). Returns
+// false when the save was rejected.
+using ProfileSaver = bool (*)(const char* json);
+void SetProfileSaver(ProfileSaver saver);
+
+// Shift+F1: toggles edit mode (palette + control handles), attaching lazily.
+void ToggleEdit(void* fallbackParent);
+bool IsEditKey(void* nsEvent);
+
 // The NSView* the palette adds its subviews to, or nullptr before Attach().
 void* OverlayContentView();
 

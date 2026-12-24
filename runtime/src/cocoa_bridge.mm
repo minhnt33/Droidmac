@@ -9774,9 +9774,37 @@ static bool MacApkOverlayProfileName(char* out, size_t cap) {
     std::snprintf(out, cap, "%s", n.UTF8String);
     return true;
 }
+// Editor Save: KeyBindProfiles.saveFromEditor(String)Z, which writes the v2
+// profile and swaps it in when it is the active one.
+static bool MacApkOverlaySaveProfile(const char* json) {
+    JavaVM* vm = g_touch_vm;
+    if (!vm || !json) return false;
+    JNIEnv* env = nullptr;
+    bool attached = false;
+    jint r = vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_21);
+    if (r == JNI_EDETACHED) {
+        if (vm->AttachCurrentThread(reinterpret_cast<void**>(&env), nullptr) != JNI_OK) return false;
+        attached = true;
+    } else if (r != JNI_OK) {
+        return false;
+    }
+    bool ok = false;
+    jclass cls = env->FindClass("com/macapk/loader/KeyBindProfiles");
+    jmethodID mid = cls ? env->GetStaticMethodID(cls, "saveFromEditor", "(Ljava/lang/String;)Z") : nullptr;
+    if (mid) {
+        jstring js = env->NewStringUTF(json);
+        ok = js && env->CallStaticBooleanMethod(cls, mid, js) == JNI_TRUE;
+        if (js) env->DeleteLocalRef(js);
+    }
+    if (env->ExceptionCheck()) { env->ExceptionDescribe(); env->ExceptionClear(); ok = false; }
+    if (cls) env->DeleteLocalRef(cls);
+    if (attached) vm->DetachCurrentThread();
+    return ok;
+}
 static void MacApkOverlayAttach(NSWindow* w) {
     if (!w) return;
     macapk::overlay::SetProfileNameProvider(MacApkOverlayProfileName);
+    macapk::overlay::SetProfileSaver(MacApkOverlaySaveProfile);
     macapk::overlay::Attach((__bridge void*)w);
 }
 // P3-OVERLAY-WINDOW end
@@ -12572,6 +12600,14 @@ static JNIEnv* MacapkTouchJniEnv() {
         return;
     }
     // P3-OVERLAY-WINDOW: F1 is the host's hint toggle; the guest never sees it.
+    if (macapk::overlay::IsEditKey((__bridge void*)event)) {
+        if (![event isARepeat]) {
+            NSWindow* host = self.window ? self.window : macapk::g_placeholder_window;
+            macapk::MacApkOverlayAttach(host);
+            macapk::overlay::ToggleEdit((__bridge void*)host);
+        }
+        return;
+    }
     if (macapk::overlay::IsHintKey((__bridge void*)event)) {
         if (![event isARepeat]) {
             NSWindow* host = self.window ? self.window : macapk::g_placeholder_window;
@@ -12641,7 +12677,8 @@ static JNIEnv* MacapkTouchJniEnv() {
         [self dispatchKeyAction:0 atEvent:event];
 }
 - (void)keyUp:(NSEvent*)event {
-    if (macapk::overlay::IsHintKey((__bridge void*)event)) return;   // P3-OVERLAY-WINDOW: its DOWN was host-handled
+    if (macapk::overlay::IsHintKey((__bridge void*)event)
+        || macapk::overlay::IsEditKey((__bridge void*)event)) return;   // P3-OVERLAY-WINDOW: its DOWN was host-handled
     unsigned short vk = [event keyCode];
     if (vk < 128 && g_cmd_chord_down[vk]) {   // its UP went with the DOWN
         g_cmd_chord_down[vk] = false;

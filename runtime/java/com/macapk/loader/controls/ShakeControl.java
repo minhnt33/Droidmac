@@ -42,6 +42,15 @@ public final class ShakeControl {
     /** Pitch swing as a fraction of the roll swing, a quarter-cycle behind. */
     public static final float PITCH_RATIO = 0.3f;
 
+    /** Profile v2 shape: {"type":"shake","key":<Android keycode>}. */
+    public static final String TYPE = "shake";
+
+    /** The key a v2 shake entry binds, or 0 when {@code o} is not a bound shake entry. */
+    public static int keyOf(org.json.JSONObject o) {
+        if (o == null || !TYPE.equals(o.optString("type"))) return 0;
+        return Math.max(0, o.optInt("key", 0));
+    }
+
     private static final Object LOCK = new Object();
     private static boolean sRunning;
 

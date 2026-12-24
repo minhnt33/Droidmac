@@ -108,6 +108,11 @@ public final class KeyBindProfiles {
             for (Binding b : bindings) if (b.keyCode == keyCode) return b;
             return null;
         }
+
+        /** The v2 {@code gamepad} section (button -> control index, left stick,
+         *  right stick aim), or null. It rides in {@link #extras}, so a build that
+         *  predates it round-trips it untouched. */
+        public JSONObject gamepad() { return extras.optJSONObject("gamepad"); }
     }
 
     // ---- storage -----------------------------------------------------------
@@ -257,8 +262,48 @@ public final class KeyBindProfiles {
             NativeLog.w("Mac.apk.KeyBind", "save(" + p.name + ") failed: " + t);
             return false;
         }
+        // The running app must pick the new content up without a restart: when
+        // the saved profile is the active one, swap it in (a new object, so the
+        // dispatcher's identity check rebuilds its controls and gamepad mapping).
+        if (p.name.equals(activeName())) setActive(p);
         fireReload(p.name);
         return true;
+    }
+
+    /**
+     * Entry point for the overlay editor: parse the v2 JSON it built, force it
+     * to v2, and save it (which reloads the profile if it is the active one).
+     * Called from native code over JNI, so it never throws.
+     */
+    public static boolean saveFromEditor(String json) {
+        if (json == null) return false;
+        try {
+            Profile p = parse(json, null);
+            if (p.name == null || p.name.isEmpty()) {
+                NativeLog.w("Mac.apk.KeyBind", "editor save without a profile name");
+                return false;
+            }
+            // The editor only models controls + gamepad: carry the stored profile's
+            // other unknown top-level fields over, and keep a stored package when
+            // the editor did not know one.
+            Profile old = load(p.name);
+            JSONObject extras = new JSONObject();
+            if (old != null) for (Iterator<String> it = old.extras.keys(); it.hasNext(); ) {
+                String k = it.next();
+                if (!"gamepad".equals(k)) extras.put(k, old.extras.opt(k));
+            }
+            for (Iterator<String> it = p.extras.keys(); it.hasNext(); ) {
+                String k = it.next();
+                extras.put(k, p.extras.opt(k));
+            }
+            String pkg = p.packageName != null ? p.packageName : old == null ? null : old.packageName;
+            boolean saved = save(new Profile(p.name, pkg, p.bindings, VERSION_2, p.controls, extras));
+            if (saved && activeName() == null) setActiveByName(p.name);
+            return saved;
+        } catch (Throwable t) {
+            NativeLog.w("Mac.apk.KeyBind", "editor save rejected: " + t);
+            return false;
+        }
     }
 
     // ---- reload hook -------------------------------------------------------
@@ -349,8 +394,44 @@ public final class KeyBindProfiles {
 
     public static void setActive(Profile p) {
         sActive = p;
-        NativeLog.i("Mac.apk.KeyBind", "active profile -> "
-            + (p == null ? "(none)" : p.name + " (" + p.bindings.size() + " bindings)"));
+        fireActive(p);
+        try {
+            NativeLog.i("Mac.apk.KeyBind", "active profile -> "
+                + (p == null ? "(none)" : p.name + " (" + p.bindings.size() + " bindings)"));
+        } catch (UnsatisfiedLinkError noNativeLog) {
+            // bare host JVM (unit tests): the native log sink is not loaded
+        }
+    }
+
+    /** Told whenever the active profile is set (activation, switch, deactivation
+     *  with null, or a save of the active profile). Drives the gamepad mapping
+     *  and the control rebuild. */
+    public interface ActiveListener {
+        void onActiveChanged(Profile active);
+    }
+
+    private static final List<ActiveListener> sActiveListeners = new CopyOnWriteArrayList<>();
+
+    public static void addActiveListener(ActiveListener l) {
+        if (l != null && !sActiveListeners.contains(l)) sActiveListeners.add(l);
+    }
+
+    public static void removeActiveListener(ActiveListener l) {
+        sActiveListeners.remove(l);
+    }
+
+    private static void fireActive(Profile p) {
+        for (ActiveListener l : sActiveListeners) {
+            try {
+                l.onActiveChanged(p);
+            } catch (Throwable t) {
+                try {
+                    NativeLog.w("Mac.apk.KeyBind", "active listener failed: " + t);
+                } catch (UnsatisfiedLinkError noNativeLog) {
+                    System.err.println("[KeyBind] active listener failed: " + t);
+                }
+            }
+        }
     }
 
     /** Select by name; null or an unknown name turns bindings off. */

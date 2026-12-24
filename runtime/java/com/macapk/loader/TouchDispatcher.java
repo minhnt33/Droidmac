@@ -1502,6 +1502,8 @@ public final class TouchDispatcher {
     private static java.util.List<com.macapk.loader.controls.TapControls> tapControlsFor(
             KeyBindProfiles.Profile prof, int w, int h,
             java.util.List<VirtualTouchArbiter.Frame> released) {
+        com.macapk.loader.controls.GamepadMapping mapping;
+        java.util.List<com.macapk.loader.controls.TapControls> result;
         synchronized (TouchDispatcher.class) {
             if (prof == sTapProfile && w == sTapW && h == sTapH) return sTapControls;
             long now = android.os.SystemClock.uptimeMillis();
@@ -1510,20 +1512,27 @@ public final class TouchDispatcher {
             java.util.List<com.macapk.loader.controls.TapControls> built = new java.util.ArrayList<>();
             java.util.List<com.macapk.loader.controls.JoystickControl> sticks = new java.util.ArrayList<>();
             java.util.List<com.macapk.loader.controls.SkillCastControl> casts = new java.util.ArrayList<>();
+            java.util.Map<Integer, com.macapk.loader.controls.TapControls> tapsByIdx = new java.util.HashMap<>();
+            java.util.Map<Integer, com.macapk.loader.controls.JoystickControl> sticksByIdx = new java.util.HashMap<>();
+            java.util.Map<Integer, org.json.JSONObject> jsonByIdx = new java.util.HashMap<>();
+            java.util.Set<Integer> shakes = new java.util.HashSet<>();
             if (prof != null && w > 0 && h > 0) {
                 for (int i = 0; i < prof.controls.size(); i++) {
                     try {
                         org.json.JSONObject o = prof.controls.get(i);
                         int id = TAP_CONTROL_ID_BASE + i;
+                        jsonByIdx.put(i, o);
                         com.macapk.loader.controls.TapControls c =
                             com.macapk.loader.controls.TapControls.fromJson(o, sArbiter, w, h, id);
-                        if (c != null) { c.attach(); built.add(c); continue; }
+                        if (c != null) { c.attach(); built.add(c); tapsByIdx.put(i, c); continue; }
                         com.macapk.loader.controls.JoystickControl j =
                             com.macapk.loader.controls.JoystickControl.fromJson(o, sArbiter, w, h, id);
-                        if (j != null) { j.attach(); sticks.add(j); continue; }
+                        if (j != null) { j.attach(); sticks.add(j); sticksByIdx.put(i, j); continue; }
                         com.macapk.loader.controls.SkillCastControl s =
                             com.macapk.loader.controls.SkillCastControl.fromJson(o, sArbiter, w, h, id);
-                        if (s != null) { s.attach(); casts.add(s); }
+                        if (s != null) { s.attach(); casts.add(s); continue; }
+                        int shakeKey = com.macapk.loader.controls.ShakeControl.keyOf(o);
+                        if (shakeKey != 0) shakes.add(shakeKey);
                     } catch (IllegalArgumentException e) {
                         NativeLog.w(TAG, "skipping invalid control #" + i + ": " + e.getMessage());
                     }
@@ -1533,8 +1542,49 @@ public final class TouchDispatcher {
             sTapControls = built;
             sJoysticks = sticks;
             sSkillCasts = casts;
-            return built;
+            sShakeKeys = shakes;
+            sShakeHeld.clear();
+            mapping = prof == null ? null : buildGamepadMapping(prof, tapsByIdx, sticksByIdx, jsonByIdx);
+            result = built;
         }
+        macapkInstallGamepadMapping(mapping);
+        return result;
+    }
+
+    private static com.macapk.loader.controls.GamepadMapping buildGamepadMapping(
+            KeyBindProfiles.Profile prof,
+            java.util.Map<Integer, com.macapk.loader.controls.TapControls> taps,
+            java.util.Map<Integer, com.macapk.loader.controls.JoystickControl> sticks,
+            java.util.Map<Integer, org.json.JSONObject> json) {
+        org.json.JSONObject section = prof.gamepad();
+        if (section == null) return null;
+        AimControl aim = section.optJSONObject("rightStick") == null
+            ? null : aimFor(new java.util.ArrayList<>());
+        try {
+            return com.macapk.loader.controls.GamepadProfile.build(section, taps, sticks, json, aim);
+        } catch (IllegalArgumentException e) {
+            NativeLog.w(TAG, "invalid gamepad section in " + prof.name + ": " + e.getMessage());
+            return null;
+        }
+    }
+
+    /** Keys bound to a shake control, and the ones currently held (so OS
+     *  auto-repeat does not retrigger it). Rebuilt with the controls. */
+    private static volatile java.util.Set<Integer> sShakeKeys = java.util.Collections.emptySet();
+    private static final java.util.Set<Integer> sShakeHeld = new java.util.HashSet<>();
+
+    static {
+        // Activation, switch, deactivation and an editor save of the active
+        // profile all land here: rebuild controls and (re)install the gamepad mapping.
+        KeyBindProfiles.addActiveListener(p -> macapkProfileChanged(p));
+    }
+
+    /** Rebuild the controls for `p` now (null drops them) so the gamepad mapping
+     *  tracks the active profile even before a key is pressed. */
+    static void macapkProfileChanged(KeyBindProfiles.Profile p) {
+        java.util.List<VirtualTouchArbiter.Frame> frames = new java.util.ArrayList<>();
+        tapControlsFor(p, p == null ? 0 : sSurfaceW, p == null ? 0 : sSurfaceH, frames);
+        deliverFrames(frames);
     }
 
     /** Route a key edge to the active profile's tap/hold/turbo/swipe controls.
@@ -1565,9 +1615,23 @@ public final class TouchDispatcher {
             if (down) feedSkillCursor(c);
             addFrame(frames, down ? c.keyDown(keyCode, now) : c.keyUp(keyCode, now));
         }
+        if (shakeKeyEdge(down, keyCode)) owned = true;
         if (owned && down) sTickPump.ensureRunning();
         deliverFrames(frames);
         return owned;
+    }
+
+    /** A shake-bound key: fires one shake on the press edge. True when the key is bound. */
+    private static boolean shakeKeyEdge(boolean down, int keyCode) {
+        if (!sShakeKeys.contains(keyCode)) return false;
+        boolean fire;
+        synchronized (TouchDispatcher.class) {
+            if (down) fire = sShakeHeld.add(keyCode);
+            else { sShakeHeld.remove(keyCode); fire = false; }
+        }
+        if (fire && !com.macapk.loader.controls.ShakeControl.shake())
+            NativeLog.w(TAG, "shake key ignored: Tilt Control is off or a shake is running");
+        return true;
     }
 
     /** The aim cursor when host aim is on, else the last host pointer position
