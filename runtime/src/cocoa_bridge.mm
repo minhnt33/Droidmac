@@ -9771,8 +9771,23 @@ static NSString* keybind_active_name(void) {
 static bool MacApkOverlayProfileName(char* out, size_t cap) {
     NSString* n = keybind_active_name();
     if (!n.length || !out || cap == 0) return false;
-    std::snprintf(out, cap, "%s", n.UTF8String);
-    return true;
+    // Cut at a character boundary: snprintf would split a multibyte sequence
+    // and leave invalid UTF-8 in the profile name.
+    NSUInteger used = 0;
+    [n getBytes:(void*)out maxLength:cap - 1 usedLength:&used encoding:NSUTF8StringEncoding
+        options:NSStringEncodingConversionAllowLossy range:NSMakeRange(0, n.length) remainingRange:nullptr];
+    out[used] = '\0';
+    return used > 0;
+}
+// JNI's NewStringUTF takes modified UTF-8 and mangles 4-byte characters (emoji,
+// supplementary plane); a jstring built from UTF-16 code units is exact.
+static jstring MacApkOverlayJString(JNIEnv* env, const char* utf8) {
+    NSString* s = [NSString stringWithUTF8String:utf8];
+    if (!s) return nullptr;
+    const NSUInteger n = s.length;
+    std::vector<jchar> units(n);
+    [s getCharacters:reinterpret_cast<unichar*>(units.data()) range:NSMakeRange(0, n)];
+    return env->NewString(units.data(), (jsize)n);
 }
 // Editor Save: KeyBindProfiles.saveFromEditor(String)Z, which writes the v2
 // profile and swaps it in when it is the active one.
@@ -9792,9 +9807,57 @@ static bool MacApkOverlaySaveProfile(const char* json) {
     jclass cls = env->FindClass("com/macapk/loader/KeyBindProfiles");
     jmethodID mid = cls ? env->GetStaticMethodID(cls, "saveFromEditor", "(Ljava/lang/String;)Z") : nullptr;
     if (mid) {
-        jstring js = env->NewStringUTF(json);
+        jstring js = MacApkOverlayJString(env, json);
         ok = js && env->CallStaticBooleanMethod(cls, mid, js) == JNI_TRUE;
         if (js) env->DeleteLocalRef(js);
+    }
+    if (env->ExceptionCheck()) { env->ExceptionDescribe(); env->ExceptionClear(); ok = false; }
+    if (cls) env->DeleteLocalRef(cls);
+    if (attached) vm->DetachCurrentThread();
+    return ok;
+}
+// Macro record / play from the palette: the public static ui* methods of
+// com.macapk.loader.MacroPlayer. `out` receives uiStopRecording's JSON array.
+static bool MacApkOverlayMacroCall(macapk::overlay::MacroOp op, const char* arg, std::string* out) {
+    JavaVM* vm = g_touch_vm;
+    if (!vm) return false;
+    JNIEnv* env = nullptr;
+    bool attached = false;
+    jint r = vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_21);
+    if (r == JNI_EDETACHED) {
+        if (vm->AttachCurrentThread(reinterpret_cast<void**>(&env), nullptr) != JNI_OK) return false;
+        attached = true;
+    } else if (r != JNI_OK) {
+        return false;
+    }
+    using macapk::overlay::MacroOp;
+    bool ok = false;
+    jclass cls = env->FindClass("com/macapk/loader/MacroPlayer");
+    const char* name = op == MacroOp::StartRecording ? "uiStartRecording"
+        : op == MacroOp::StopRecording ? "uiStopRecording"
+        : op == MacroOp::Play ? "uiPlay" : "uiStop";
+    const char* sig = op == MacroOp::StartRecording ? "()Z"
+        : op == MacroOp::StopRecording ? "()Ljava/lang/String;"
+        : op == MacroOp::Play ? "(Ljava/lang/String;)Z" : "()V";
+    jmethodID mid = cls ? env->GetStaticMethodID(cls, name, sig) : nullptr;
+    if (mid) {
+        if (op == MacroOp::StartRecording) {
+            ok = env->CallStaticBooleanMethod(cls, mid) == JNI_TRUE;
+        } else if (op == MacroOp::StopRecording) {
+            jstring js = (jstring)env->CallStaticObjectMethod(cls, mid);
+            if (js && !env->ExceptionCheck()) {
+                const char* s = env->GetStringUTFChars(js, nullptr);
+                if (s) { if (out) *out = s; ok = true; env->ReleaseStringUTFChars(js, s); }
+            }
+            if (js) env->DeleteLocalRef(js);
+        } else if (op == MacroOp::Play) {
+            jstring js = arg ? MacApkOverlayJString(env, arg) : nullptr;
+            ok = js && env->CallStaticBooleanMethod(cls, mid, js) == JNI_TRUE;
+            if (js) env->DeleteLocalRef(js);
+        } else {
+            env->CallStaticVoidMethod(cls, mid);
+            ok = true;
+        }
     }
     if (env->ExceptionCheck()) { env->ExceptionDescribe(); env->ExceptionClear(); ok = false; }
     if (cls) env->DeleteLocalRef(cls);
@@ -9805,6 +9868,7 @@ static void MacApkOverlayAttach(NSWindow* w) {
     if (!w) return;
     macapk::overlay::SetProfileNameProvider(MacApkOverlayProfileName);
     macapk::overlay::SetProfileSaver(MacApkOverlaySaveProfile);
+    macapk::overlay::SetMacroBridge(MacApkOverlayMacroCall);
     macapk::overlay::Attach((__bridge void*)w);
 }
 // P3-OVERLAY-WINDOW end

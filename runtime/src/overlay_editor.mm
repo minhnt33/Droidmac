@@ -18,6 +18,7 @@ namespace {
 NSString* const kHintOpacityKey = @"DroidmacHintOpacity";
 constexpr double kDefaultHintOpacity = 0.6;
 constexpr unsigned short kVkF1 = 122;
+constexpr double kMaxLoopSlider = 50;  // 0 on the slider means loop until stopped
 
 struct HintChip {
     CGFloat nx = 0, ny = 0;
@@ -283,6 +284,7 @@ void BuildOverlay() {
 }
 
 macapk::overlay::ProfileSaver g_saver = nullptr;
+macapk::overlay::MacroBridge g_macro = nullptr;
 
 }  // namespace
 
@@ -352,7 +354,10 @@ const char* const kGamepadButtons[] = {"a", "b", "x", "y", "l1", "r1", "l2", "r2
 @property(nonatomic, copy) NSString* bindingsJson;
 @property(nonatomic, copy) NSString* status;
 @property(nonatomic, strong) NSPopover* popover;
+@property(nonatomic) NSInteger recordingIdx;  // control a macro capture is running for; -1 none
+@property(nonatomic, weak) NSTextField* macroInfo;
 - (void)loadFromActiveProfile;
+- (void)finishRecording;
 - (void)addControlOfType:(ControlType)type;
 - (BOOL)saveProfile;
 - (void)handleKey:(NSEvent*)e;
@@ -512,9 +517,24 @@ const char* const kGamepadButtons[] = {"a", "b", "x", "y", "l1", "r1", "l2", "r2
     } else if ([type isEqualToString:@"shake"] || [type isEqualToString:@"macro"]) {
         c.type = [type isEqualToString:@"shake"] ? ControlType::Shake : ControlType::Macro;
         c.key = (int)NumOr(d, @"key", 0);
+        if (c.type == ControlType::Macro) {
+            c.macroLoops = (int)NumOr(d, @"loops", 1);
+            c.macroSpeed = NumOr(d, @"speed", 1.0);
+            if ([d[@"name"] isKindOfClass:[NSString class]]) c.macroName = [d[@"name"] UTF8String];
+            if ([d[@"events"] isKindOfClass:[NSArray class]]) {
+                NSData* ev = [NSJSONSerialization dataWithJSONObject:d[@"events"] options:0 error:nil];
+                if (ev) c.macroEvents = std::string((const char*)ev.bytes, ev.length);
+            }
+        }
     } else {
         NSData* raw = [NSJSONSerialization dataWithJSONObject:d options:0 error:nil];
         c.raw = raw ? std::string((const char*)raw.bytes, raw.length) : "{}";
+        return c;
+    }
+    NSData* whole = [NSJSONSerialization dataWithJSONObject:d options:0 error:nil];
+    if (whole) {
+        c.extra = macapk::overlay::ExtraMembers(std::string((const char*)whole.bytes, whole.length),
+                                                macapk::overlay::ModeledKeys(c.type));
     }
     return c;
 }
@@ -707,14 +727,38 @@ const char* const kGamepadButtons[] = {"a", "b", "x", "y", "l1", "r1", "l2", "r2
     [v addSubview:[self labelAt:NSMakeRect(pad, y + 2, 62, 18) text:@"Opacity"]];
     [v addSubview:[self sliderAt:NSMakeRect(80, y, W - 80 - pad, 22) min:0.2 max:1 value:c.opacity tag:2 on:YES]];
     y += row;
-    [v addSubview:[self labelAt:NSMakeRect(pad, y + 2, 62, 18) text:@"Sensitivity"]];
-    [v addSubview:[self sliderAt:NSMakeRect(80, y, W - 80 - pad, 22) min:0.1 max:3 value:c.sensitivity tag:3
-                              on:c.type == ControlType::Aim]];
-    y += row;
-    [v addSubview:[self labelAt:NSMakeRect(pad, y + 2, 62, 18) text:@"Turbo Hz"]];
-    [v addSubview:[self sliderAt:NSMakeRect(80, y, W - 80 - pad, 22) min:0 max:20 value:c.turboHz tag:4
-                              on:c.type == ControlType::Tap]];
-    y += row;
+    if (c.type == ControlType::Macro) {
+        [v addSubview:[self labelAt:NSMakeRect(pad, y + 2, 62, 18) text:@"Loops"]];
+        [v addSubview:[self sliderAt:NSMakeRect(80, y, W - 80 - pad, 22) min:0 max:kMaxLoopSlider
+                               value:c.macroLoops tag:5 on:YES]];
+        y += row;
+        [v addSubview:[self labelAt:NSMakeRect(pad, y + 2, 62, 18) text:@"Speed"]];
+        [v addSubview:[self sliderAt:NSMakeRect(80, y, W - 80 - pad, 22) min:0.25 max:4
+                               value:c.macroSpeed tag:6 on:YES]];
+        y += row;
+        NSTextField* info = [self labelAt:NSMakeRect(pad, y + 2, W - 2 * pad, 18) text:@""];
+        self.macroInfo = info;
+        [self refreshMacroInfo];
+        [v addSubview:info];
+        y += row;
+        const CGFloat bw = (W - 2 * pad - 8) / 3;
+        NSString* rec = self.recordingIdx >= 0 ? @"Recording" : @"Record";
+        [v addSubview:[self buttonAt:NSMakeRect(pad, y, bw, 24) title:rec tag:0 action:@selector(recordPressed:)]];
+        [v addSubview:[self buttonAt:NSMakeRect(pad + bw + 4, y, bw, 24) title:@"Play" tag:0
+                              action:@selector(playPressed:)]];
+        [v addSubview:[self buttonAt:NSMakeRect(pad + 2 * (bw + 4), y, bw, 24) title:@"Stop" tag:0
+                              action:@selector(stopPressed:)]];
+        y += row;
+    } else {
+        [v addSubview:[self labelAt:NSMakeRect(pad, y + 2, 62, 18) text:@"Sensitivity"]];
+        [v addSubview:[self sliderAt:NSMakeRect(80, y, W - 80 - pad, 22) min:0.1 max:3 value:c.sensitivity tag:3
+                                  on:c.type == ControlType::Aim]];
+        y += row;
+        [v addSubview:[self labelAt:NSMakeRect(pad, y + 2, 62, 18) text:@"Turbo Hz"]];
+        [v addSubview:[self sliderAt:NSMakeRect(80, y, W - 80 - pad, 22) min:0 max:20 value:c.turboHz tag:4
+                                  on:c.type == ControlType::Tap]];
+        y += row;
+    }
     [v addSubview:[self labelAt:NSMakeRect(pad, y + 3, 62, 18) text:@"Gamepad"]];
     NSPopUpButton* pb = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(80, y, W - 80 - pad, 24) pullsDown:NO];
     [pb addItemWithTitle:@"None"];
@@ -761,9 +805,63 @@ const char* const kGamepadButtons[] = {"a", "b", "x", "y", "l1", "r1", "l2", "r2
         case 1: c.size = s.doubleValue; break;
         case 2: c.opacity = s.doubleValue; break;
         case 3: c.sensitivity = s.doubleValue; break;
+        case 5: c.macroLoops = (int)llround(s.doubleValue); [self refreshMacroInfo]; break;
+        case 6: c.macroSpeed = std::round(s.doubleValue * 20) / 20; [self refreshMacroInfo]; break;
         default: c.turboHz = s.doubleValue < 0.5 ? 0 : s.doubleValue; break;
     }
     self.needsDisplay = YES;
+}
+
+- (void)refreshMacroInfo {
+    if (self.selected < 0 || self.selected >= (NSInteger)ctl.size()) return;
+    const EditorControl& c = ctl[self.selected];
+    NSString* loops = c.macroLoops == 0 ? @"until stopped" : [NSString stringWithFormat:@"%dx", c.macroLoops];
+    NSString* state = self.recordingIdx >= 0 ? @"recording... Shift+F1 to finish"
+        : (c.macroEvents.size() > 2 ? @"recorded" : @"empty");
+    self.macroInfo.stringValue = [NSString stringWithFormat:@"%@ at %.2fx, %@", loops, c.macroSpeed, state];
+}
+
+- (void)recordPressed:(id)sender {
+    if (self.recordingIdx >= 0 || self.selected < 0) return;
+    if (!g_macro || !g_macro(macapk::overlay::MacroOp::StartRecording, nullptr, nullptr)) {
+        self.status = @"Cannot record: input recorder is off or a macro is busy";
+        self.needsDisplay = YES;
+        return;
+    }
+    self.recordingIdx = self.selected;
+    [self closePopover];
+    self.status = @"";
+    macapk::overlay::SetEditMode(false);
+}
+
+- (void)finishRecording {
+    if (self.recordingIdx < 0) return;
+    const NSInteger idx = self.recordingIdx;
+    self.recordingIdx = -1;
+    std::string events;
+    const bool got = g_macro && g_macro(macapk::overlay::MacroOp::StopRecording, nullptr, &events);
+    if (got && idx < (NSInteger)ctl.size() && events.size() > 2) {
+        ctl[idx].macroEvents = events;
+        self.selected = idx;
+        self.status = @"Macro recorded. Save to keep it";
+    } else {
+        self.status = @"Nothing was recorded";
+    }
+    [self showPopover];
+    self.needsDisplay = YES;
+}
+
+- (void)playPressed:(id)sender {
+    if (self.selected < 0 || !g_macro) return;
+    std::string json = macapk::overlay::ControlJson(ctl[self.selected]);
+    if (!g_macro(macapk::overlay::MacroOp::Play, json.c_str(), nullptr)) {
+        self.status = @"Nothing to play (record first) or a macro is already running";
+        self.needsDisplay = YES;
+    }
+}
+
+- (void)stopPressed:(id)sender {
+    if (g_macro) g_macro(macapk::overlay::MacroOp::Stop, nullptr, nullptr);
 }
 
 - (void)gamepadChosen:(NSPopUpButton*)pb {
@@ -811,6 +909,7 @@ void BuildEditorUI() {
     g_canvas.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     g_canvas.selected = -1;
     g_canvas.armedSlot = -1;
+    g_canvas.recordingIdx = -1;
     [root addSubview:g_canvas];
     g_palette = [[MacApkPaletteView alloc] initWithFrame:NSMakeRect(12, 48, 92, 336)];
     g_palette.material = NSVisualEffectMaterialHUDWindow;
@@ -852,7 +951,8 @@ void BuildEditorUI() {
 void SetEditorVisible(bool on) {
     BuildEditorUI();
     if (!g_canvas) return;
-    if (on) [g_canvas loadFromActiveProfile];
+    if (on && g_canvas.recordingIdx >= 0) [g_canvas finishRecording];
+    else if (on) [g_canvas loadFromActiveProfile];
     else [g_canvas closePopover];
     g_canvas.hidden = !on;
     g_palette.hidden = !on;
@@ -865,6 +965,8 @@ void SetEditorVisible(bool on) {
 namespace macapk::overlay {
 
 void SetProfileSaver(ProfileSaver saver) { g_saver = saver; }
+
+void SetMacroBridge(MacroBridge bridge) { g_macro = bridge; }
 
 bool IsEditKey(void* nsEvent) {
     NSEvent* e = (__bridge NSEvent*)nsEvent;

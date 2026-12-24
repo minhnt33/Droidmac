@@ -9,6 +9,7 @@
 #pragma once
 
 #include <cstddef>
+#include <string>
 
 namespace macapk::overlay {
 
@@ -41,6 +42,13 @@ void SetEditMode(bool on);
 // false when the save was rejected.
 using ProfileSaver = bool (*)(const char* json);
 void SetProfileSaver(ProfileSaver saver);
+
+// Macro record / play over JNI (com.macapk.loader.MacroPlayer.ui*). `arg` is the
+// control JSON for Play; `out` receives the events JSON array from StopRecording.
+// StartRecording returns false when the input recorder is off or a macro is busy.
+enum class MacroOp { StartRecording, StopRecording, Play, Stop };
+using MacroBridge = bool (*)(MacroOp op, const char* arg, std::string* out);
+void SetMacroBridge(MacroBridge bridge);
 
 // Shift+F1: toggles edit mode (palette + control handles), attaching lazily.
 void ToggleEdit(void* fallbackParent);

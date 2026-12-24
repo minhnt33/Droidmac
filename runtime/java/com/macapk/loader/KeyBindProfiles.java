@@ -255,9 +255,17 @@ public final class KeyBindProfiles {
                 return false;
             }
             byte[] out = toJson(p).toString(2).getBytes(StandardCharsets.UTF_8);
-            try (FileOutputStream fos = new FileOutputStream(profileFile(p.name))) {
+            // Write beside the target and rename over it: the native side polls the
+            // profile every 0.4 s and must never read a half-written file.
+            File dest = profileFile(p.name);
+            File tmp = new File(dir, dest.getName() + ".tmp");
+            try (FileOutputStream fos = new FileOutputStream(tmp)) {
                 fos.write(out);
+                fos.getFD().sync();
             }
+            java.nio.file.Files.move(tmp.toPath(), dest.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE);
         } catch (Throwable t) {
             NativeLog.w("Mac.apk.KeyBind", "save(" + p.name + ") failed: " + t);
             return false;
@@ -278,6 +286,11 @@ public final class KeyBindProfiles {
     public static boolean saveFromEditor(String json) {
         if (json == null) return false;
         try {
+            JSONObject shape = new JSONObject(json);
+            if (!shape.has("controls") && !shape.has("bindings")) {
+                NativeLog.w("Mac.apk.KeyBind", "editor save has neither controls nor bindings: rejected");
+                return false;
+            }
             Profile p = parse(json, null);
             if (p.name == null || p.name.isEmpty()) {
                 NativeLog.w("Mac.apk.KeyBind", "editor save without a profile name");

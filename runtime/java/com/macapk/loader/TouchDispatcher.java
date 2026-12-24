@@ -1481,6 +1481,7 @@ public final class TouchDispatcher {
 
     /** Caller holds the TouchDispatcher class lock. */
     private static void releaseProfileControls(long now, java.util.List<VirtualTouchArbiter.Frame> out) {
+        sShakeHeld.clear();
         for (com.macapk.loader.controls.TapControls c : sTapControls) addFrame(out, c.releaseAll(now));
         for (com.macapk.loader.controls.JoystickControl c : sJoysticks) addFrame(out, c.releaseAll(now));
         for (com.macapk.loader.controls.SkillCastControl c : sSkillCasts) addFrame(out, c.releaseAll(now));
@@ -1504,6 +1505,7 @@ public final class TouchDispatcher {
             java.util.List<VirtualTouchArbiter.Frame> released) {
         com.macapk.loader.controls.GamepadMapping mapping;
         java.util.List<com.macapk.loader.controls.TapControls> result;
+        java.util.List<VirtualTouchArbiter.Frame> mappingReleased;
         synchronized (TouchDispatcher.class) {
             if (prof == sTapProfile && w == sTapW && h == sTapH) return sTapControls;
             long now = android.os.SystemClock.uptimeMillis();
@@ -1516,6 +1518,7 @@ public final class TouchDispatcher {
             java.util.Map<Integer, com.macapk.loader.controls.JoystickControl> sticksByIdx = new java.util.HashMap<>();
             java.util.Map<Integer, org.json.JSONObject> jsonByIdx = new java.util.HashMap<>();
             java.util.Set<Integer> shakes = new java.util.HashSet<>();
+            java.util.List<MacroPlayer.Macro> macros = new java.util.ArrayList<>();
             if (prof != null && w > 0 && h > 0) {
                 for (int i = 0; i < prof.controls.size(); i++) {
                     try {
@@ -1533,6 +1536,8 @@ public final class TouchDispatcher {
                         if (s != null) { s.attach(); casts.add(s); continue; }
                         int shakeKey = com.macapk.loader.controls.ShakeControl.keyOf(o);
                         if (shakeKey != 0) shakes.add(shakeKey);
+                        MacroPlayer.Macro macro = MacroPlayer.fromControlJson(o);
+                        if (macro != null) macros.add(macro);
                     } catch (IllegalArgumentException e) {
                         NativeLog.w(TAG, "skipping invalid control #" + i + ": " + e.getMessage());
                     }
@@ -1544,10 +1549,12 @@ public final class TouchDispatcher {
             sSkillCasts = casts;
             sShakeKeys = shakes;
             sShakeHeld.clear();
+            MacroPlayer.setBound(macros);
             mapping = prof == null ? null : buildGamepadMapping(prof, tapsByIdx, sticksByIdx, jsonByIdx);
             result = built;
+            mappingReleased = swapGamepadMapping(mapping);
         }
-        macapkInstallGamepadMapping(mapping);
+        deliverFrames(mappingReleased);
         return result;
     }
 
@@ -1616,6 +1623,7 @@ public final class TouchDispatcher {
             addFrame(frames, down ? c.keyDown(keyCode, now) : c.keyUp(keyCode, now));
         }
         if (shakeKeyEdge(down, keyCode)) owned = true;
+        if (MacroPlayer.gateBound(keyCode, down)) owned = true;
         if (owned && down) sTickPump.ensureRunning();
         deliverFrames(frames);
         return owned;
@@ -1692,14 +1700,26 @@ public final class TouchDispatcher {
     /** Gamepad-to-touch: install the mapping so its frames reach the guest and
      *  its right-stick aim ticks on the arbiter pump. Null removes it. */
     public static void macapkInstallGamepadMapping(com.macapk.loader.controls.GamepadMapping m) {
+        java.util.List<VirtualTouchArbiter.Frame> released;
+        synchronized (TouchDispatcher.class) { released = swapGamepadMapping(m); }
+        deliverFrames(released);
+    }
+
+    /** Caller holds the TouchDispatcher class lock, so a mapping built for one profile
+     *  cannot be installed after a newer profile's rebuild. Returns the old mapping's
+     *  UPs for the caller to deliver outside the lock. */
+    private static java.util.List<VirtualTouchArbiter.Frame> swapGamepadMapping(
+            com.macapk.loader.controls.GamepadMapping m) {
+        java.util.List<VirtualTouchArbiter.Frame> released = new java.util.ArrayList<>();
         com.macapk.loader.controls.GamepadMapping old = sGamepadMapping;
-        if (old != null) { old.detach(sArbiter); deliverFrames(old.releaseAll(android.os.SystemClock.uptimeMillis())); }
+        if (old != null) { old.detach(sArbiter); released.addAll(old.releaseAll(android.os.SystemClock.uptimeMillis())); }
         sGamepadMapping = m;
         if (m != null) {
             m.setFrameSink(TouchDispatcher::macapkGamepadFrames);
             m.attach(sArbiter);
         }
         GamepadBridge.setMapping(m);
+        return released;
     }
 
     private static volatile com.macapk.loader.controls.GamepadMapping sGamepadMapping;

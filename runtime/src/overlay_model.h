@@ -41,10 +41,84 @@ struct EditorControl {
     double turboHz = 0;               // tap: > 0 writes a turbo control
     std::string gamepad;              // tap: button name; joystick: "left"; aim: "right"
     double aimPxPerSec = 600;         // aim, when bound to the right stick
+    int macroLoops = 1;               // macro: play count, 0 = until stopped
+    double macroSpeed = 1.0;          // macro: playback speed multiplier
+    std::string macroName = "macro";
+    // macro: the recorded events as MacroPlayer.uiStopRecording's JSON array,
+    // `[[ms,"line"],...]`, embedded verbatim in the profile.
+    std::string macroEvents = "[]";
     // A control type this editor does not model (hold, swipe, a future type),
     // kept as its original JSON so an editor save does not drop it.
     std::string raw;
+    // The members of the control's stored JSON object that the editor does not
+    // model (pressMs, walkKey, walkScale, smoothTicks, id, a future field), as
+    // `"k":v,"k2":v2`. Save writes them back so editing never resets them.
+    std::string extra;
 };
+
+// The JSON keys ControlJson writes for `t`; everything else in a stored control
+// belongs in EditorControl::extra.
+inline std::vector<std::string> ModeledKeys(ControlType t) {
+    switch (t) {
+        case ControlType::Tap: return {"type", "x", "y", "key", "hz", "size", "opacity"};
+        case ControlType::Joystick:
+            return {"type", "cx", "cy", "radius", "up", "down", "left", "right", "size", "opacity"};
+        case ControlType::SkillCast: return {"type", "x", "y", "maxDrag", "key", "size", "opacity"};
+        case ControlType::Aim: return {"type", "sensitivity", "key", "size", "opacity"};
+        case ControlType::Shake: return {"type", "key", "opacity"};
+        case ControlType::Macro: return {"type", "key", "name", "loops", "speed", "events", "opacity"};
+    }
+    return {"type"};
+}
+
+// The top-level members of the JSON object `obj` whose key is not in `modeled`,
+// joined with commas and otherwise verbatim. Empty for a non-object or malformed
+// input, which drops the extras rather than writing broken JSON.
+inline std::string ExtraMembers(const std::string& obj, const std::vector<std::string>& modeled) {
+    size_t i = 0;
+    const size_t n = obj.size();
+    auto ws = [&] { while (i < n && (obj[i] == ' ' || obj[i] == '\n' || obj[i] == '\t' || obj[i] == '\r')) i++; };
+    auto str = [&](std::string* body) {
+        const size_t s = ++i;
+        while (i < n && obj[i] != '"') i += (obj[i] == '\\') ? 2 : 1;
+        if (i >= n) return false;
+        if (body) *body = obj.substr(s, i - s);
+        i++;
+        return true;
+    };
+    ws();
+    if (i >= n || obj[i] != '{') return "";
+    i++;
+    std::string out;
+    for (;;) {
+        ws();
+        if (i < n && obj[i] == '}') return out;
+        if (i >= n || obj[i] != '"') return "";
+        const size_t memberStart = i;
+        std::string key;
+        if (!str(&key)) return "";
+        ws();
+        if (i >= n || obj[i] != ':') return "";
+        i++;
+        ws();
+        int depth = 0;
+        while (i < n) {
+            const char c = obj[i];
+            if (c == '"') { if (!str(nullptr)) return ""; continue; }
+            if (c == '{' || c == '[') depth++;
+            else if (c == '}' || c == ']') { if (depth == 0) break; depth--; }
+            else if (c == ',' && depth == 0) break;
+            i++;
+        }
+        if (i >= n) return "";
+        size_t end = i;
+        while (end > memberStart && (obj[end - 1] == ' ' || obj[end - 1] == '\n' || obj[end - 1] == '\t')) end--;
+        bool known = false;
+        for (const std::string& m : modeled) known = known || m == key;
+        if (!known) out += (out.empty() ? "" : ",") + obj.substr(memberStart, end - memberStart);
+        if (obj[i] == ',') i++;
+    }
+}
 
 inline std::string JsonEscape(const std::string& s) {
     std::string o = "\"";
@@ -97,9 +171,16 @@ inline std::string ControlJson(const EditorControl& c) {
             o += ",\"sensitivity\":" + JsonNum(c.sensitivity) + ",\"key\":" + std::to_string(c.key);
             break;
         case ControlType::Shake:
-        case ControlType::Macro:
             o += ",\"key\":" + std::to_string(c.key);
             break;
+        case ControlType::Macro: {
+            const bool arr = !c.macroEvents.empty() && c.macroEvents.front() == '[';
+            o += ",\"key\":" + std::to_string(c.key) + ",\"name\":" + JsonEscape(c.macroName)
+               + ",\"loops\":" + std::to_string(c.macroLoops < 0 ? 0 : c.macroLoops)
+               + ",\"speed\":" + JsonNum(c.macroSpeed > 0 ? c.macroSpeed : 1.0)
+               + ",\"events\":" + (arr ? c.macroEvents : std::string("[]"));
+            break;
+        }
         case ControlType::Tap:
             o += ",\"x\":" + JsonNum(Clamp01(c.x)) + ",\"y\":" + JsonNum(Clamp01(c.y))
                + ",\"key\":" + std::to_string(c.key);
@@ -110,6 +191,7 @@ inline std::string ControlJson(const EditorControl& c) {
     if (c.type != ControlType::Shake && c.type != ControlType::Macro)
         o += ",\"size\":" + JsonNum(c.size);
     o += ",\"opacity\":" + JsonNum(c.opacity);
+    if (!c.extra.empty()) o += "," + c.extra;
     return o + "}";
 }
 
