@@ -5544,6 +5544,14 @@ public enum RuntimeInstall {
         }
     }
 
+    private static let variantURL = Paths.supportDir.appendingPathComponent("runtime-variant")
+
+    /// A nil choice restores automatic selection. Leave staging to the next launch.
+    static func setVariant(_ choice: Variant?) throws {
+        try FileManager.default.createDirectory(at: Paths.supportDir, withIntermediateDirectories: true)
+        try Data((choice?.rawValue ?? "auto").utf8).write(to: variantURL, options: .atomic)
+    }
+
     /// Re-read the shared override on every selection so a running launcher
     /// sees the same change as a newly started helper or app stub.
     public static func selectedVariant(
@@ -5564,8 +5572,7 @@ public enum RuntimeInstall {
             }
         }
     ) -> Variant {
-        let url = Paths.supportDir.appendingPathComponent("runtime-variant")
-        if let value = readOverride(url)?.trimmingCharacters(in: .whitespacesAndNewlines),
+        if let value = readOverride(variantURL)?.trimmingCharacters(in: .whitespacesAndNewlines),
            let forced = Variant(rawValue: value) {
             return forced
         }

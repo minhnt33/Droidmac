@@ -41,6 +41,23 @@ struct InstallHelperMain {
         guard let verb = args.first else { usage(); exit(2) }
         args.removeFirst()
 
+        // Only this explicit write may import an environment override. Accept
+        // no flags (including --source android) and never locate or stage a runtime.
+        if verb == "set-variant" {
+            guard args.count <= 1,
+                  let value = args.first ?? ProcessInfo.processInfo.environment["DROIDMAC_FORCE_RUNTIME"]
+            else { usage(); exit(2) }
+            let choice = RuntimeInstall.Variant(rawValue: value)
+            guard choice != nil || value == "auto" else { usage(); exit(2) }
+            do {
+                try RuntimeInstall.setVariant(choice)
+                exit(0)
+            } catch {
+                FileHandle.standardError.write(Data("set-variant: \(error)\n".utf8))
+                exit(5)
+            }
+        }
+
         var apk: String?
         var source = "gui"
         var json = false
@@ -661,6 +678,8 @@ struct InstallHelperMain {
                                          [--json]
         macapk-installhelper perms-selftest --dir <new empty dir> [--json]
 
+        macapk-installhelper set-variant [legacy|modern|auto]
+                             Defaults to DROIDMAC_FORCE_RUNTIME when omitted.
         macapk-installhelper runtime-status    [--json]
         macapk-installhelper runtime-install   [--json]
         macapk-installhelper runtime-uninstall [--remove-all-apps] [--force]
