@@ -409,14 +409,9 @@ ditto macapk-runtime "$BIN/macapk-runtime"
 # (v1.0.627) is the `com.apple.security.custom-x18-abi-toggle` entitlement
 # (macOS 26.4+, non-private so AMFI honors it on ad-hoc third-party; applied by
 # the codesign below) plus a per-thread TPIDR_EL0 bit-48 set at every guest-entry
-# boundary (macapk_enable_x18_preservation in the shim). This REPLACES the
-# deprecated sdk<13 LC_BUILD_VERSION gate -- Apple's own XNU source calls that a
-# "Temporary override for tasks before macOS 13". The old sdk-12 vtool stamp is
-# REMOVED at v1.0.1018 (owner: "get rid of any code relating to the deprecated
-# x18 ... get rid of any dev vs release variance"). Keeping a second mechanism
-# behind an env var meant two ways to be signed and only one of them tested.
-# macOS 26.4 is now the hard floor. See
-# docs/x18-custom-abi-toggle-entitlement_2026-07-14.md.
+# boundary (macapk_enable_x18_preservation in the shim). The legacy SDK stamp
+# changes x18 handling, but both variants sign with the same validated plist
+# below (docs/x18-spike-verdict.md).
 # ---- entitlements sanity gate (added v1.0.940 after it cost a build) -------
 # AMFI's plist parser is STRICTER than `plutil -lint`, and the difference is not
 # academic: a double hyphen inside an XML comment is illegal XML, plutil accepts
@@ -454,7 +449,7 @@ fi
 # `plutil -lint` accepts it, and the resulting error names neither the file nor
 # the reason -- that cost real time on 2026-08-21.
 if ! codesign --force --options runtime --sign - \
-        --entitlements "$RT_DIR/scripts/jit-entitlements.plist" \
+        --entitlements "$ENT" \
         "$BIN/macapk-runtime"; then
     echo "[build] FATAL: entitled codesign of macapk-runtime failed (see above)." >&2
     echo "[build]        Refusing to ship a runtime without" >&2
@@ -551,7 +546,7 @@ if [[ -f "$TRANSLATOR_DIR/CMakeLists.txt" ]] && \
         # FATAL for the same reason as macapk-runtime above: this process runs
         # guest arm64 code, so an unentitled copy corrupts x18 silently.
         if ! codesign --force --options runtime --sign - \
-                --entitlements "$RT_DIR/scripts/jit-entitlements.plist" \
+                --entitlements "$ENT" \
                 "$BIN/macapk-elfexec"; then
             echo "[build] FATAL: entitled codesign of macapk-elfexec failed." >&2
             exit 1

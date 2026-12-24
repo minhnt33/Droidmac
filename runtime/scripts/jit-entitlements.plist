@@ -38,11 +38,11 @@
          cocos2d-x, hand-asm FMOD) uses x18 as a general-purpose register,
          which macOS otherwise clobbers. Note: .security. (NOT .private.) so
          it is honored for ad-hoc third-party binaries under SIP; same
-         com.apple.security.* family as allow-jit above. As of v1.0.1018 this
-         is the ONLY x18 mechanism: the deprecated sdk-below-13
-         LC_BUILD_VERSION gate and its MACAPK_X18_SDK_GATE option were
-         deleted, so there is no fallback below macOS 26.4. See
+         com.apple.security.* family as allow-jit above. See
          docs/x18-custom-abi-toggle-entitlement_2026-07-14.md. -->
+    <!-- Both variants share this plist. On macOS 15.8 AMFI allows the
+         public toggle, but only the legacy SDK stamp preserves x18.
+         See docs/x18-spike-verdict.md. -->
     <key>com.apple.security.custom-x18-abi-toggle</key>
     <true/>
     <!-- v1.0.940: real microphone and camera capture (audio_input.mm /

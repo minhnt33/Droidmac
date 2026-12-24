@@ -22,12 +22,23 @@ REQUIRED=(
   com.apple.security.personal-information.location
   com.apple.security.device.bluetooth
 )
-GOT=$(codesign -d --entitlements - "$BIN" 2>/dev/null)
+GOT=$(codesign -d --entitlements - "$BIN") || {
+  echo "FAIL: cannot read entitlements: $BIN" >&2
+  exit 1
+}
 rc=0
+# AMFI kills hardened ad-hoc binaries carrying this key on macOS 15.8,
+# even if the public toggle is also present. Check both codesign formats.
+PRIVATE_KEY=com.apple.private.custom-x18-abi
+if [[ "$GOT" == *"<key>$PRIVATE_KEY</key>"* || \
+      "$GOT"$'\n' == *"[Key] $PRIVATE_KEY"$'\n'* ]]; then
+  echo "  FORBIDDEN $PRIVATE_KEY"
+  rc=1
+fi
 for k in "${REQUIRED[@]}"; do
   if grep -q "$k" <<<"$GOT"; then echo "  ok      $k"
   else echo "  MISSING $k"; rc=1; fi
 done
 [ $rc -eq 0 ] && echo "ENTITLEMENTS OK  ($BIN)" \
-  || echo "ENTITLEMENTS INCOMPLETE -- x18 loss is SILENT; see debug/entitlements_check.sh header"
+  || echo "ENTITLEMENTS INVALID -- see debug/entitlements_check.sh header"
 exit $rc
