@@ -1,4 +1,16 @@
-# Mac.apk
+# Droidmac
+
+> **Fork notice:** Droidmac is based on [Mac.apk](https://github.com/kksimp/Mac.apk).
+> The upstream project is maintained at that URL. Droidmac's source is published
+> at [github.com/minhnt33/Droidmac](https://github.com/minhnt33/Droidmac) under
+> the GNU AGPL v3.0; see [LICENSE](LICENSE) for the license terms.
+> This fork uses a different name, icon, and identifiers so it is not mistaken
+> for the official Mac.apk app or an endorsed release, following the guidance in
+> upstream [TRADEMARKS.md](https://github.com/kksimp/Mac.apk/blob/main/TRADEMARKS.md#the-macapk-name-and-logo).
+> Fork-specific changes and identifier mappings are recorded in
+> [CHANGES-FORK.md](CHANGES-FORK.md).
+
+---
 
 **Run Android apps natively on Apple Silicon Macs. No emulator, no virtual machine, no Linux underneath.**
 
