@@ -5704,6 +5704,7 @@ public enum RuntimeInstall {
         "Resources/libMoltenVK.dylib",
         "Resources/MoltenVK_icd.json",
         "Resources/macapk_default_icon.png",
+        "Resources/phone-presets.json",
         "bin/macapk-translator",
         "bin/libmacapk-bionic-shim.dylib",
         "bin/macapk-elfexec",

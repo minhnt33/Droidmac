@@ -1,0 +1,17 @@
+{
+  "presets": [
+    { "id": "auto",      "label": "Auto  (biggest size this display supports)", "width": 0,    "height": 0 },
+    { "id": "480x800",   "label": "480 × 800  (6\" HDPI — phone default)",      "width": 480,  "height": 800 },
+    { "id": "360x640",   "label": "360 × 640  (5\" MDPI)",                      "width": 360,  "height": 640 },
+    { "id": "360x780",   "label": "360 × 780  (6.5\" modern)",                  "width": 360,  "height": 780 },
+    { "id": "393x851",   "label": "393 × 851  (Pixel 7 logical)",               "width": 393,  "height": 851 },
+    { "id": "412x915",   "label": "412 × 915  (Pixel 6 logical)",               "width": 412,  "height": 915 },
+    { "id": "320x480",   "label": "320 × 480  (small legacy)",                  "width": 320,  "height": 480 },
+    { "id": "540x960",   "label": "540 × 960  (xHDPI)",                         "width": 540,  "height": 960 },
+    { "id": "720x1280",  "label": "720 × 1280 (720p HD)",                       "width": 720,  "height": 1280 },
+    { "id": "960x1600",  "label": "960 × 1600 (5:3 / 1600×960 landscape)",      "width": 960,  "height": 1600 },
+    { "id": "1080x1920", "label": "1080 × 1920 (1080p Full HD)",                "width": 1080, "height": 1920 },
+    { "id": "1200x1920", "label": "1200 × 1920 (5:8 tablet)",                   "width": 1200, "height": 1920 },
+    { "id": "1440x2560", "label": "1440 × 2560 (2K QHD)",                       "width": 1440, "height": 2560 }
+  ]
+}

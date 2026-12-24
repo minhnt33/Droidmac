@@ -574,6 +574,11 @@ if [[ -f "$ICON_SRC" ]]; then
     cp "$ICON_SRC" "$BIN/macapk_default_icon.png"
 fi
 
+# Screen-size presets shared with the launcher; the runtime menu reads it exe-relative.
+if [[ -f "$RT_DIR/../launcher/Resources/phone-presets.json" ]]; then
+    cp "$RT_DIR/../launcher/Resources/phone-presets.json" "$BIN/phone-presets.json"
+fi
+
 # ---- Build identity (Contract 3, runtime-freshness lane, v1.0.943) --------
 # PER-SUBSYSTEM ids, so a per-app cache records WHICH build produced it and a
 # rebuild invalidates exactly the artifacts it stales -- no more. VERSION is
@@ -695,6 +700,7 @@ sync_payload_into() {  # $1 = a launcher bundle's Contents dir
         "$BIN/libMoltenVK.dylib:Resources/libMoltenVK.dylib" \
         "$BIN/MoltenVK_icd.json:Resources/MoltenVK_icd.json" \
         "$BIN/macapk_default_icon.png:Resources/macapk_default_icon.png" \
+        "$BIN/phone-presets.json:Resources/phone-presets.json" \
         "$BIN/libskiko-macos-arm64.dylib:Resources/libskiko-macos-arm64.dylib" \
         "$BIN/libmacapk-skia-metal.dylib:Resources/libmacapk-skia-metal.dylib" \
         "$BIN/macapk-translator:bin/macapk-translator" \

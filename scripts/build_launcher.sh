@@ -597,6 +597,7 @@ if [ -f "$LAUNCHER_DIR/AppIcon.icns" ]; then
 fi
 # Curated flag list for the Flags pane.
 cp "$LAUNCHER_DIR/Resources/flags-curated.json" "$RESOURCES_DIR/flags-curated.json"
+cp "$LAUNCHER_DIR/Resources/phone-presets.json" "$RESOURCES_DIR/phone-presets.json"
 
 echo "[5/5] Setting bundle metadata..."
 # PkgInfo file is legacy but some macOS tools still expect it.

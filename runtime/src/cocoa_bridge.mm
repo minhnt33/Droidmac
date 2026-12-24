@@ -10330,6 +10330,27 @@ static MacApkScreenshotTarget* g_screenshot_target = nil;
 }
 @end
 
+// View > Screen Size: the preset list shared with the launcher
+// (launcher/Resources/phone-presets.json, macapk/phone_presets.h). Each item's
+// tag is its index into the list macapk::install_screen_size_item loaded. The
+// statics are defined after install_language_menu.
+#include "macapk/phone_presets.h"
+namespace macapk {
+static bool screen_size_enabled();
+static bool screen_size_is_current(NSInteger index);
+static void screen_size_apply(NSInteger index);
+}
+@interface MacApkScreenSizeTarget : NSObject <NSMenuItemValidation>
+@end
+@implementation MacApkScreenSizeTarget
+- (void)macapkPickScreenSize:(NSMenuItem*)item { macapk::screen_size_apply([item tag]); }
+- (BOOL)validateMenuItem:(NSMenuItem*)item {
+    [item setState:macapk::screen_size_is_current([item tag]) ? NSControlStateValueOn
+                                                              : NSControlStateValueOff];
+    return macapk::screen_size_enabled();
+}
+@end
+
 // ---- Native title-bar Back chevron -----------------------------------------
 // GLOBAL scope on purpose: an ObjC @interface/@implementation may only appear at
 // global scope, and this sits in the gap between the namespace close above and
@@ -10549,6 +10570,74 @@ static void install_language_menu(NSMenu* mainMenu) {
     if (!g_language_target) g_language_target = [[MacApkLanguageTarget alloc] init];
     [menu setDelegate:g_language_target];
     [item setSubmenu:menu];
+}
+
+static std::vector<presets::Preset> g_screen_presets;   // main thread; filled once by install_screen_size_item
+static MacApkScreenSizeTarget* g_screen_size_target = nil;
+
+// Under the window policy the policy sizes the window, so the items are greyed.
+static bool screen_size_enabled() { return g_placeholder_window && !g_wp.active; }
+
+static bool screen_size_is_current(NSInteger index) {
+    if (index < 0 || static_cast<size_t>(index) >= g_screen_presets.size()) return false;
+    const presets::Preset& p = g_screen_presets[static_cast<size_t>(index)];
+    if (p.IsAuto()) return false;
+    return (g_phone_w == p.width && g_phone_h == p.height) ||
+           (g_phone_w == p.height && g_phone_h == p.width);
+}
+
+// The preset is stored portrait; the user's current rotation decides the shape.
+static void screen_size_apply(NSInteger index) {
+    if (index < 0 || static_cast<size_t>(index) >= g_screen_presets.size()) return;
+    const presets::Preset p = g_screen_presets[static_cast<size_t>(index)];
+    if (!screen_size_enabled()) return;
+    if (p.IsAuto()) {
+        CocoaSetPhoneSizeMax(g_user_landscape);
+    } else {
+        g_phone_w = g_user_landscape ? p.height : p.width;
+        g_phone_h = g_user_landscape ? p.width : p.height;
+        g_explicit_size = true;
+    }
+    reshape_placeholder_to_globals_main();
+    std::fprintf(stderr, "[I] cocoa: screen size preset %s -> %dx%d\n", p.id.c_str(), g_phone_w, g_phone_h);
+}
+
+static void install_screen_size_item(NSMenu* viewMenu) {
+    std::string path;
+    if (const char* e = std::getenv("MACAPK_PHONE_PRESETS"); e && *e) {
+        path = e;
+    } else {
+        char exePath[PATH_MAX];
+        uint32_t sz = sizeof(exePath);
+        if (_NSGetExecutablePath(exePath, &sz) == 0) {
+            path = std::string(exePath);
+            const size_t slash = path.find_last_of('/');
+            path = (slash == std::string::npos ? std::string() : path.substr(0, slash + 1)) +
+                   "phone-presets.json";
+        }
+    }
+    std::string source;
+    g_screen_presets = presets::Load(path, &source);
+    std::fprintf(stderr, "[I] cocoa: screen size presets: %zu from %s\n", g_screen_presets.size(),
+                 source.c_str());
+    if (!g_screen_size_target) g_screen_size_target = [[MacApkScreenSizeTarget alloc] init];
+    NSMenu* sub = [[NSMenu alloc] initWithTitle:@"Screen Size"];
+    [sub setAutoenablesItems:YES];
+    for (size_t i = 0; i < g_screen_presets.size(); ++i) {
+        NSMenuItem* mi = [[NSMenuItem alloc]
+            initWithTitle:[NSString stringWithUTF8String:g_screen_presets[i].label.c_str()]
+                   action:@selector(macapkPickScreenSize:)
+            keyEquivalent:@""];
+        [mi setTarget:g_screen_size_target];
+        [mi setTag:static_cast<NSInteger>(i)];
+        [sub addItem:mi];
+        [mi release];
+    }
+    NSMenuItem* top = [[NSMenuItem alloc] initWithTitle:@"Screen Size" action:nil keyEquivalent:@""];
+    [top setSubmenu:sub];
+    [sub release];
+    [viewMenu addItem:top];
+    [top release];
 }
 
 // The Camera menu: an app's own camera options, in the menu bar only once the
@@ -10885,6 +10974,7 @@ static void install_menu_bar(NSString* appTitle) {
     [shot setToolTip:@"Save a picture of the app to Pictures/Droidmac and show it in Finder."];
     [viewMenu addItem:shot];
     [shot release];
+    install_screen_size_item(viewMenu);
     [viewItem setSubmenu:viewMenu];
 
     // Controls menu: pick the keyboard-binding profile.

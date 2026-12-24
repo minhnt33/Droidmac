@@ -283,6 +283,7 @@ struct MacApkLauncherApp: App {
 // canvas the display supports, shaped to the RESOLVED orientation
 // (manifest-aware when Orientation is Auto) -- see
 // cocoa_bridge.mm::CocoaSetPhoneSizeMax.
+// BEGIN PHONE-PRESETS (extracted verbatim by runtime/test/phone_presets/run.sh)
 struct PhonePreset: Identifiable, Hashable {
     let id: String
     let label: String
@@ -293,26 +294,73 @@ struct PhonePreset: Identifiable, Hashable {
     var isAuto: Bool { width == 0 || height == 0 }
     var argW: String { "\(width)" }
     var argH: String { "\(height)" }
+
+    /// Parses `Resources/phone-presets.json`, the list shared with the runtime's
+    /// View > Screen Size menu (runtime/include/macapk/phone_presets.h applies
+    /// the same rule): a root object with a "presets" array; an entry needs a
+    /// non-empty string "id" and "label" and integer "width" / "height" in
+    /// 0...100000; a repeated id keeps the first. Returns nil when the data is
+    /// malformed or has no "presets" array.
+    static func parse(_ data: Data) -> [PhonePreset]? {
+        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let list = root["presets"] as? [Any] else { return nil }
+        func intField(_ v: Any?) -> Int? {
+            guard let n = v as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() else { return nil }
+            let d = n.doubleValue
+            guard d >= 0, d <= 100000, d == d.rounded(.down) else { return nil }
+            return Int(d)
+        }
+        var seen = Set<String>()
+        var out: [PhonePreset] = []
+        for case let item as [String: Any] in list {
+            guard let id = item["id"] as? String, !id.isEmpty,
+                  let label = item["label"] as? String, !label.isEmpty,
+                  let w = intField(item["width"]), let h = intField(item["height"]),
+                  seen.insert(id).inserted else { continue }
+            out.append(PhonePreset(id: id, label: label, width: w, height: h))
+        }
+        return out
+    }
+
+    /// The shipped list. Falls back to `builtin` (identical to the shipped JSON,
+    /// checked by the host gate) so a missing or broken file never empties the picker.
+    static func load(from url: URL? = Bundle.main.url(forResource: "phone-presets",
+                                                      withExtension: "json")) -> [PhonePreset] {
+        guard let url else {
+            NSLog("[launcher] phone-presets.json not bundled; using the built-in list")
+            return builtin
+        }
+        do {
+            let data = try Data(contentsOf: url)
+            if let list = parse(data), !list.isEmpty { return list }
+            NSLog("[launcher] phone-presets.json: no valid presets; using the built-in list")
+        } catch {
+            NSLog("[launcher] cannot read phone-presets.json: %@; using the built-in list", "\(error)")
+        }
+        return builtin
+    }
+
+    static let builtin: [PhonePreset] = [
+        PhonePreset(id: "auto",      label: "Auto  (biggest size this display supports)", width: 0,    height: 0),
+        PhonePreset(id: "480x800",   label: "480 × 800  (6\" HDPI — phone default)", width: 480,  height: 800),
+        PhonePreset(id: "360x640",   label: "360 × 640  (5\" MDPI)",                  width: 360,  height: 640),
+        PhonePreset(id: "360x780",   label: "360 × 780  (6.5\" modern)",              width: 360,  height: 780),
+        PhonePreset(id: "393x851",   label: "393 × 851  (Pixel 7 logical)",           width: 393,  height: 851),
+        PhonePreset(id: "412x915",   label: "412 × 915  (Pixel 6 logical)",           width: 412,  height: 915),
+        PhonePreset(id: "320x480",   label: "320 × 480  (small legacy)",              width: 320,  height: 480),
+        PhonePreset(id: "540x960",   label: "540 × 960  (xHDPI)",                     width: 540,  height: 960),
+        PhonePreset(id: "720x1280",  label: "720 × 1280 (720p HD)",                   width: 720,  height: 1280),
+        PhonePreset(id: "960x1600",  label: "960 × 1600 (5:3 / 1600×960 landscape)",  width: 960,  height: 1600),
+        PhonePreset(id: "1080x1920", label: "1080 × 1920 (1080p Full HD)",            width: 1080, height: 1920),
+        PhonePreset(id: "1200x1920", label: "1200 × 1920 (5:8 tablet)",               width: 1200, height: 1920),
+        PhonePreset(id: "1440x2560", label: "1440 × 2560 (2K QHD)",                   width: 1440, height: 2560),
+    ]
 }
 
-let kPhonePresets: [PhonePreset] = [
-    // "Auto" sentinel: the launcher passes the biggest canvas the
-    // Mac's display supports (main screen's visibleFrame, shaped to
-    // the chosen orientation) -- see runtimeArgs().
-    PhonePreset(id: "auto",      label: "Auto  (biggest size this display supports)", width: 0,    height: 0),
-    PhonePreset(id: "480x800",   label: "480 × 800  (6\" HDPI — phone default)", width: 480,  height: 800),
-    PhonePreset(id: "360x640",   label: "360 × 640  (5\" MDPI)",                  width: 360,  height: 640),
-    PhonePreset(id: "360x780",   label: "360 × 780  (6.5\" modern)",              width: 360,  height: 780),
-    PhonePreset(id: "393x851",   label: "393 × 851  (Pixel 7 logical)",           width: 393,  height: 851),
-    PhonePreset(id: "412x915",   label: "412 × 915  (Pixel 6 logical)",           width: 412,  height: 915),
-    PhonePreset(id: "320x480",   label: "320 × 480  (small legacy)",              width: 320,  height: 480),
-    PhonePreset(id: "540x960",   label: "540 × 960  (xHDPI)",                     width: 540,  height: 960),
-    PhonePreset(id: "720x1280",  label: "720 × 1280 (720p HD)",                   width: 720,  height: 1280),
-    PhonePreset(id: "960x1600",  label: "960 × 1600 (5:3 / 1600×960 landscape)",  width: 960,  height: 1600),
-    PhonePreset(id: "1080x1920", label: "1080 × 1920 (1080p Full HD)",            width: 1080, height: 1920),
-    PhonePreset(id: "1200x1920", label: "1200 × 1920 (5:8 tablet)",               width: 1200, height: 1920),
-    PhonePreset(id: "1440x2560", label: "1440 × 2560 (2K QHD)",                   width: 1440, height: 2560),
-]
+/// The picker list. The first entry is the "Auto" sentinel: the launcher passes
+/// the biggest canvas the Mac's display supports (see runtimeArgs()).
+let kPhonePresets: [PhonePreset] = PhonePreset.load()
+// END PHONE-PRESETS
 
 // MARK: - Orientation choice
 //
