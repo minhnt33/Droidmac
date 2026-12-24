@@ -49946,9 +49946,12 @@ extern "C" long __macapk_arm64_syscall_impl(long number, long a1, long a2,
             // one genuinely risky thing in this area: any lock held by another
             // thread at fork time is held forever in the child, and a child
             // that touches CoreFoundation hits Apple's fork-safety abort.
+            // On the legacy variant the default flips to OFF: a fork child loses
+            // x18 there (docs/x18-fork-child.md). An explicit env value still wins.
             static const bool clone_fork_on = []{
                 const char* e = std::getenv("MACAPK_CLONE_FORK");
-                return !(e && e[0] == '0');
+                if (e && e[0]) return e[0] != '0';
+                return !macapk_x18_legacy_variant();
             }();
             // uapi/linux/sched.h (linux v5.4).
             const unsigned long kCSIGNAL          = 0x000000ff;
@@ -50041,6 +50044,10 @@ extern "C" long __macapk_arm64_syscall_impl(long number, long a1, long a2,
             // above __macapk_arm64_syscall and
             // docs/inlayer-ptrace-emulation_2026-09-06.md.
             if (flags == 0 && macapk_ptrace_emu_on() && !g_ptrace_emu.is_child) {
+                if (macapk_x18_legacy_variant()) {
+                    macapk_x18_log_fork_refused(" path=ptrace-emu");
+                    errno = macapk_router_eagain(); return -1;   // EAGAIN
+                }
                 int sv[2];
                 if (::socketpair(AF_UNIX, SOCK_STREAM, 0, sv) != 0) {
                     errno = macapk_router_eagain(); return -1;   // EAGAIN

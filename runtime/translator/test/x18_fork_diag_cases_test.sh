@@ -8,6 +8,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 cat >"$tmp/probe.cpp" <<'CPP'
 #include "x18_fork.h"
+#include <cerrno>
 #include <cstdio>
 #include <cstring>
 #include <unistd.h>
@@ -22,7 +23,7 @@ int main(int, char** argv) {
     }
     if (!strcmp(argv[1], "closed")) close(2);   // AC39-04
     pid_t child = __macapk_arm64_fork();
-    if (child < 0) return 1;
+    if (child < 0) return errno == 11 ? 30 : 1;   // 30 = refused with EAGAIN (legacy fallback)
     // child reports its flag via exit code: 20 = set, 21 = clear
     if (!child) _exit(macapk_x18_guest_fork_child_unprotected.load() ? 20 : 21);
     int st;
@@ -44,9 +45,11 @@ rc() {
   echo $r
 }
 
-# AC39-01: legacy -> exactly one diagnostic line, child flag set, parent clear
+# AC39-01 (superseded by P2-FORK-FALLBACK): a legacy guest fork is refused, so
+# exactly one refusal line replaces the child diagnostic; the child-flag sites
+# stay for the explicit MACAPK_CLONE_FORK=1 clone path (counted below).
 r=$(rc "$tmp/legacy" run 2>"$tmp/err")
-[ "$r" = 20 ] || {
+[ "$r" = 30 ] || {
   echo "FAIL legacy rc=$r"
   exit 1
 }
@@ -55,7 +58,7 @@ r=$(rc "$tmp/legacy" run 2>"$tmp/err")
   cat "$tmp/err"
   exit 1
 }
-grep -Eq '^\[x18\] guest fork child: x18 unprotected \(legacy variant\) pid=[0-9]+$' "$tmp/err" || {
+grep -Eq '^\[x18\] guest fork refused on legacy variant \(fork child would lose x18\) pid=[0-9]+$' "$tmp/err" || {
   echo "FAIL format"
   exit 1
 }
@@ -74,13 +77,13 @@ r=$(rc "$tmp/modern" run 2>"$tmp/err")
 }
 echo "PASS AC39-03 modern silent"
 
-# AC39-04: closed fd 2 -> child still marked
+# AC39-04: closed fd 2 -> the refusal still returns -1/EAGAIN, no crash
 r=$(rc "$tmp/legacy" closed 2>/dev/null)
-[ "$r" = 20 ] || {
+[ "$r" = 30 ] || {
   echo "FAIL closed-stderr rc=$r"
   exit 1
 }
-echo "PASS AC39-04 flag set with stderr closed"
+echo "PASS AC39-04 refusal with stderr closed"
 
 # AC39-05: unknown/boundary SDK classification
 r=$(rc "$tmp/modern" classify)

@@ -282,11 +282,37 @@ void macapk_x18_mark_fork_child(const char* prefix) {
     errno = saved;
 }
 
+void macapk_x18_log_fork_refused(const char* suffix) {
+    const int saved = errno;
+    char line[192], *p = line;
+    put(p, "[x18] guest fork refused on legacy variant (fork child would lose x18) pid=");
+    put_num(p, ::getpid());
+    if (suffix) put(p, suffix);
+    *p++ = '\n';
+    for (char* next = line; next < p; ) {
+        ssize_t n = ::write(2, next, p - next);
+        if (n > 0) next += n;
+        else if (n >= 0 || errno != EINTR) break;
+    }
+    errno = saved;
+}
+
 // Bionic fork(). The call itself is unchanged -- the guest used to bind straight
 // to libSystem fork(), and ::fork() is that call -- plus the registration that
 // lets the child die with the app (see the banner).
+//
+// On the legacy variant a fork child loses x18 (measured: P2-FORK-SMOKE, child
+// exit 11, docs/x18-fork-child.md), so the guest fork is refused before any
+// process exists: EAGAIN, the same answer as a fork that ran out of processes.
 extern "C" __attribute__((visibility("default")))
 pid_t __macapk_arm64_fork(void) {
+    if (macapk_x18_legacy_variant()) {
+        macapk_x18_log_fork_refused("");
+        // The guest's errno IS the host's, read with Bionic's numbering, where
+        // EAGAIN is 11 (Darwin's EAGAIN 35 reads as EDEADLK there).
+        errno = 11;
+        return -1;
+    }
     __macapk_forkwatch_before_fork();
     const bool legacy = macapk_x18_legacy_variant();
     pid_t r = ::fork();

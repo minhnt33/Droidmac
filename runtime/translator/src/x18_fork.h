@@ -35,3 +35,6 @@ inline bool macapk_x18_legacy_variant() {
 
 extern std::atomic<bool> macapk_x18_guest_fork_child_unprotected;
 void macapk_x18_mark_fork_child(const char* prefix);
+// Writes "[x18] guest fork refused on legacy variant (fork child would lose x18) pid=<p><suffix>\n"
+// to stderr. Preserves errno. suffix may be "" or e.g. " path=ptrace-emu".
+void macapk_x18_log_fork_refused(const char* suffix);
