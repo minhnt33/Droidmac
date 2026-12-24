@@ -91,6 +91,7 @@
 #include <limits.h>        // PATH_MAX / IOV_MAX / OPEN_MAX for the POSIX shims
 #include <pthread.h>       // pthread shim (bridge to libSystem pthread)
 #include <dirent.h>        // opendir / readdir / closedir
+#include "scandirat_fallback.h"
 #include <ftw.h>           // nftw (F5c chmod-heal sweep; the nftw/ftw shims)
 #include <fts.h>           // fts_* -- the Bionic-FTSENT fts shims (S0 path shims)
 #include <utime.h>         // struct utimbuf / utime() for the utime shim
@@ -47871,19 +47872,20 @@ extern "C" int __macapk_arm64_scandirat(int parent_fd, const char* path,
                                         BionicDirentFilter filter,
                                         BionicDirentCompar compar) {
     if (!macapk_path_shims_on()) {   // MACAPK_PATH_SHIMS=0: the pre-shim binding
-        // Darwin's scandirat is macOS 26.4+ (dirent.h:191); below that the import
-        // had nothing to bind to, and ENOSYS is the honest stand-in.
-        // An SDK older than 26.4 does not DECLARE scandirat at all, so the call
-        // must be compiled out there (the default shim path above is unaffected).
+        int (*native_filter)(const struct dirent*) =
+            reinterpret_cast<int (*)(const struct dirent*)>(filter);
+        int (*native_compar)(const struct dirent**, const struct dirent**) =
+            reinterpret_cast<int (*)(const struct dirent**, const struct dirent**)>(compar);
 #if defined(__MAC_OS_X_VERSION_MAX_ALLOWED) && __MAC_OS_X_VERSION_MAX_ALLOWED >= 260400
         if (__builtin_available(macOS 26.4, *)) {
             return ::scandirat(parent_fd, path, reinterpret_cast<struct dirent***>(namelist),
-                reinterpret_cast<int (*)(const struct dirent*)>(filter),
-                reinterpret_cast<int (*)(const struct dirent**, const struct dirent**)>(compar));
+                native_filter, native_compar);
         }
 #endif
-        errno = 38;
-        return -1;
+        int result = macapk_darwin_scandirat_fallback(parent_fd, path,
+            reinterpret_cast<struct dirent***>(namelist), native_filter, native_compar);
+        if (result < 0) errno = errno_mac2lin(errno);
+        return result;
     }
     if (!path || !namelist) { errno = EFAULT; return -1; }
     std::string host;
