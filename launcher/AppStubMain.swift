@@ -353,7 +353,7 @@ private func fatalAlert(_ title: String, _ body: String,
     alert.alertStyle = .critical
     alert.addButton(withTitle: "OK")
     if openMacApk != nil {
-        alert.addButton(withTitle: "Open Mac.apk")
+        alert.addButton(withTitle: "Open Droidmac")
     }
     let response = alert.runModal()
     if response == .alertSecondButtonReturn, let url = openMacApk {
@@ -637,7 +637,7 @@ struct AppStubMain {
         guard contents.lastPathComponent == "Contents" else {
             fatalAlert("This app is damaged",
                        "The launcher stub is not inside an app bundle "
-                       + "(ran from \(exe.path)). Reinstall the app from Mac.apk.",
+                       + "(ran from \(exe.path)). Reinstall the app from Droidmac.",
                        exitCode: 78)
         }
         let bundleRoot = contents.deletingLastPathComponent()
@@ -650,14 +650,14 @@ struct AppStubMain {
               let plist = (try? PropertyListSerialization.propertyList(
                     from: plistData, format: nil)) as? [String: Any] else {
             fatalAlert("This app is damaged",
-                       "Could not read \(plistURL.path). Reinstall the app from Mac.apk.",
+                       "Could not read \(plistURL.path). Reinstall the app from Droidmac.",
                        exitCode: 78)
         }
         guard let package = plist["MacapkPackage"] as? String, !package.isEmpty else {
             fatalAlert("This app is damaged",
                        "Info.plist has no MacapkPackage key, so the stub does not "
                        + "know which Android package it belongs to. Reinstall the "
-                       + "app from Mac.apk.",
+                       + "app from Droidmac.",
                        exitCode: 78)
         }
         // The Android label. CFBundleName, not CFBundleDisplayName: the latter
@@ -810,20 +810,20 @@ struct AppStubMain {
             // install is broken". Say which one this is.
             let body: String
             if st.removedByUser {
-                body = "The Mac.apk runtime is not installed, so \(label) cannot run.\n\n"
+                body = "The Droidmac runtime is not installed, so \(label) cannot run.\n\n"
                      + "\(label) and its data are still installed and untouched. "
-                     + "Open Mac.apk and choose Runtime: Install to make it work again."
+                     + "Open Droidmac and choose Runtime: Install to make it work again."
             } else if !st.sourceAvailable {
-                body = "\(label) runs on the Mac.apk runtime, but Droidmac.app could not "
+                body = "\(label) runs on the Droidmac runtime, but Droidmac.app could not "
                      + "be found in /Applications, ~/Applications or via Launch Services, "
                      + "so there is nothing to install the runtime from. "
-                     + "Install Mac.apk and try again."
+                     + "Install Droidmac and try again."
             } else {
-                body = "\(label) runs on the Mac.apk runtime, but it could not be "
-                     + "staged from Droidmac.app. Open Mac.apk and choose "
+                body = "\(label) runs on the Droidmac runtime, but it could not be "
+                     + "staged from Droidmac.app. Open Droidmac and choose "
                      + "Runtime: Install to repair it."
             }
-            fatalAlert("The Mac.apk runtime is not installed", body,
+            fatalAlert("The Droidmac runtime is not installed", body,
                        exitCode: 66, openMacApk: macapkApp)
         }
         // The runtime's identity stamp (JAVA_ID/NATIVE_ID, written by the
@@ -1022,7 +1022,7 @@ struct AppStubMain {
         guard let apk = apkURL else {
             fatalAlert("The app's package file is missing",
                        "\(bundleRoot.path)/Contents/android/data/app has no installed "
-                       + "base.apk. Open Mac.apk to repair or reinstall \(label).",
+                       + "base.apk. Open Droidmac to repair or reinstall \(label).",
                        exitCode: 68, openMacApk: macapkApp)
         }
         // Skeleton per the bundle contract: data/data (the PARENT -- the
@@ -1338,7 +1338,7 @@ struct AppStubMain {
         let err = String(cString: strerror(errno))
         fatalAlert("Could not start \(label)",
                    "exec of \(execPath) failed: \(err) (errno \(errno)). "
-                   + "The Mac.apk runtime may be damaged; rebuild or reinstall Mac.apk.",
+                   + "The Droidmac runtime may be damaged; rebuild or reinstall Droidmac.",
                    exitCode: 69)
     }
 }
@@ -1375,8 +1375,8 @@ enum PlayBootstrap {
             let names = missing.map { $0.label }.joined(separator: " and ")
             fatalAlert("Google Play needs \(names)",
                        "\"Use Google GMS\" is on, but \(names) \(missing.count == 1 ? "is" : "are") "
-                     + "not installed. Install \(missing.count == 1 ? "it" : "them") in Mac.apk first "
-                     + "(drop the APK onto Mac.apk), then open Google Play again, or turn "
+                     + "not installed. Install \(missing.count == 1 ? "it" : "them") in Droidmac first "
+                     + "(drop the APK onto Droidmac), then open Google Play again, or turn "
                      + "\"Use Google GMS\" off to use the built-in store.",
                        exitCode: 67, openMacApk: macapkApp)
         }

@@ -1202,7 +1202,7 @@ std::string SetupAndroidRoot(const std::string& cli_root,
                 for (const auto& a : abi.present)
                     names += (names.empty() ? "" : ", ") + a;
                 std::fprintf(stderr,
-                    "[macapk] APK ships NO usable ABI (has: %s) -- Mac.apk "
+                    "[macapk] APK ships NO usable ABI (has: %s) -- Droidmac "
                     "runs arm64-v8a/armeabi-v7a/armeabi only. Native code "
                     "will fall back to a stub dylib.\n", names.c_str());
             } else {

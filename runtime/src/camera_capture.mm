@@ -414,7 +414,7 @@ static void warn_if_no_camera_purpose_string() {
     std::fprintf(stderr,
         "[camera] %s has NO NSCameraUsageDescription: macOS denies the camera "
         "WITHOUT prompting. The bundle predates the purpose strings; opening the "
-        "Mac.apk control panel re-stamps it (quit this app first).\n",
+        "Droidmac control panel re-stamps it (quit this app first).\n",
         b.bundlePath.UTF8String);
 }
 

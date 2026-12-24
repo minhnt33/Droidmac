@@ -1682,7 +1682,7 @@ public enum RegistryError: LocalizedError {
             return "The installed-apps registry at \(p) could not be read (\(d)). "
                  + "It has NOT been modified. Move it aside to start fresh, or repair the JSON."
         case .schemaTooNew(let f, let k, let p):
-            return "The registry at \(p) was written by a newer Mac.apk (schema \(f); this build "
+            return "The registry at \(p) was written by a newer Droidmac (schema \(f); this build "
                  + "understands \(k)). It is being read but will not be written, so the newer "
                  + "build's data stays intact."
         case .migrationWouldLose(let b, let a):
@@ -5986,13 +5986,13 @@ public enum RuntimeInstall {
                                log: ((String) -> Void)? = nil) -> Result {
         Paths.ensureDirectories()
         guard let lock = FileLock(path: lockPath), lock.lock(timeoutMs: 30_000) else {
-            return .failed("another Mac.apk process is installing or removing the runtime")
+            return .failed("another Droidmac process is installing or removing the runtime")
         }
         defer { lock.unlock() }
 
         guard let src = sourceContents(extra: extraSources) else {
-            return .failed("no Mac.apk runtime payload found. Expected it inside "
-                         + "Droidmac.app/Contents; reinstall Mac.apk.")
+            return .failed("no Droidmac runtime payload found. Expected it inside "
+                         + "Droidmac.app/Contents; reinstall Droidmac.")
         }
         let fm = FileManager.default
 
@@ -6060,7 +6060,7 @@ public enum RuntimeInstall {
         }
         if !missingRequired.isEmpty {
             try? fm.removeItem(at: staging)
-            return .failed("the Mac.apk payload is incomplete (missing "
+            return .failed("the Droidmac payload is incomplete (missing "
                          + missingRequired.joined(separator: ", ")
                          + "). Rebuild with runtime/scripts/build.sh.")
         }
@@ -6214,7 +6214,7 @@ public enum RuntimeInstall {
                                  log: ((String) -> Void)? = nil) -> Result {
         Paths.ensureDirectories()
         guard let lock = FileLock(path: lockPath), lock.lock(timeoutMs: 30_000) else {
-            return .failed("another Mac.apk process is installing or removing the runtime")
+            return .failed("another Droidmac process is installing or removing the runtime")
         }
         defer { lock.unlock() }
 
@@ -6226,10 +6226,10 @@ public enum RuntimeInstall {
         // asked for this off", never "quietly turn it back on".
         let stamp = ISO8601.format(Date()) ?? ""
         let note = """
-        The Mac.apk runtime was uninstalled from the control panel on \(stamp).
+        The Droidmac runtime was uninstalled from the control panel on \(stamp).
 
         Android apps stay installed and keep their data, but cannot launch until
-        the runtime is reinstalled (Mac.apk -> Runtime: Install). This file is
+        the runtime is reinstalled (Droidmac -> Runtime: Install). This file is
         what stops a launch from silently re-staging it; deleting the file by
         hand is equivalent to pressing Install.
 

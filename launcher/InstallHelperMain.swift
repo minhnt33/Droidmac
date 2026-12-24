@@ -918,8 +918,8 @@ enum SpecialAccess {
         }
         let body = aosp + "\n\n" + (isFiles ? "This is Android\u{2019}s \u{201C}All files access\u{201D}"
                                            : "This is Android\u{2019}s \u{201C}Media management\u{201D}")
-            + " setting for \(label), kept by Mac.apk. " + state
-            + " You can revoke it later from the Mac.apk control panel."
+            + " setting for \(label), kept by Droidmac. " + state
+            + " You can revoke it later from the Droidmac control panel."
         // The default (Return) button keeps the current state; see the enum's
         // header. The alternate is the change the user would make.
         let keepAllowed = (current == .allow)
@@ -1080,7 +1080,7 @@ enum CallerIdentity {
         }
         let exe = String(cString: pbuf)
         guard URL(fileURLWithPath: exe).lastPathComponent == "macapk-runtime" else {
-            return .failure(Refusal(message: "parent \(pid) (\(exe)) is not a Mac.apk runtime"))
+            return .failure(Refusal(message: "parent \(pid) (\(exe)) is not a Droidmac runtime"))
         }
         guard let argv = procArgs(pid) else {
             return .failure(Refusal(message: "cannot read the arguments of parent \(pid)"))
@@ -1512,7 +1512,7 @@ enum RuntimePermission {
     static func ask(label: String, prompt: String, perms: [String], partial: [String] = [],
                     level: Int, iconURL: URL?) -> Answer {
         let header = question(label: label, prompt: prompt, perms: perms, level: level)
-        var body = "This is Android\u{2019}s permission request for \(label), kept by Mac.apk."
+        var body = "This is Android\u{2019}s permission request for \(label), kept by Droidmac."
             + " You can change it later in the app\u{2019}s App info."
         let defaultTitle: String, alternateTitle: String
         var otherTitle: String? = nil
@@ -1521,7 +1521,7 @@ enum RuntimePermission {
             defaultTitle = "Don\u{2019}t allow"
             alternateTitle = "Allow all"
             otherTitle = "Select photos and videos"
-            body += "\n\nMac.apk cannot pick individual photos yet, so \u{201C}Select photos"
+            body += "\n\nDroidmac cannot pick individual photos yet, so \u{201C}Select photos"
                 + " and videos\u{201D} gives limited access with no photos selected."
         case "select_more":
             defaultTitle = "Don\u{2019}t select more"
@@ -1534,7 +1534,7 @@ enum RuntimePermission {
             // for FINE and COARSE together (partial = the COARSE half).
             if !partial.isEmpty { otherTitle = "Only approximate" }
             body += "\n\nThe location comes from macOS Location Services, which"
-                + " asks once, separately, whether Mac.apk may use it."
+                + " asks once, separately, whether Droidmac may use it."
         default:
             defaultTitle = "Don\u{2019}t allow"
             alternateTitle = "Allow"
@@ -1602,7 +1602,7 @@ enum RuntimePermission {
         guard auto || promptOffered(prompt ?? ""),
               photoPickerPromptEnabled || partial.isEmpty || isLocation else {
             return usageError(json, "--prompt \(prompt ?? "") / --partial need a photo picker,"
-                                  + " which Mac.apk does not have yet (Allow means allow all)")
+                                  + " which Droidmac does not have yet (Allow means allow all)")
         }
         guard level >= 23 else { return usageError(json, "--level must be the presented API level") }
         guard let caller = resolveCaller(json) else { return 5 }
@@ -1758,9 +1758,9 @@ enum RuntimePermission {
         }
         let label = caller.label.isEmpty ? caller.package : caller.label
         let header = "App info: \(label)"
-        var body = "\(caller.package) -- Android\u{2019}s App info for this app, kept by Mac.apk."
+        var body = "\(caller.package) -- Android\u{2019}s App info for this app, kept by Droidmac."
         if rs.isEmpty {
-            body += "\n\nThis app has no permissions Mac.apk asks about."
+            body += "\n\nThis app has no permissions Droidmac asks about."
             var f: CFOptionFlags = 0
             let rc = CFUserNotificationDisplayAlert(
                 300, CFOptionFlags(kCFUserNotificationNoteAlertLevel), icon(caller) as CFURL?,
