@@ -24,6 +24,7 @@
 
 import Foundation
 import CryptoKit
+import Darwin
 
 // MARK: - Logs
 
@@ -5527,6 +5528,39 @@ private extension InstallOutcome {
 /// writes. Staged content whose build-id differs from the control panel's is
 /// reported STALE and re-staged, so this UI cannot drift from `staleness.sh`.
 public enum RuntimeInstall {
+
+    public enum Variant: String { case legacy, modern }
+
+    /// Re-read the shared override on every selection so a running launcher
+    /// sees the same change as a newly started helper or app stub.
+    public static func selectedVariant(
+        osVersion: OperatingSystemVersion = ProcessInfo.processInfo.operatingSystemVersion,
+        hasSymbol: (String) -> Bool = { name in
+            // Darwin's RTLD_DEFAULT ((void *) -2) macro isn't imported by Swift.
+            dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) != nil
+        },
+        readOverride: (URL) -> String? = { url in
+            do {
+                return try String(contentsOf: url, encoding: .utf8)
+            } catch CocoaError.fileReadNoSuchFile {
+                return nil
+            } catch {
+                FileHandle.standardError.write(
+                    Data("[runtime] cannot read \(url.path), using auto: \(error)\n".utf8))
+                return nil
+            }
+        }
+    ) -> Variant {
+        let url = Paths.supportDir.appendingPathComponent("runtime-variant")
+        if let value = readOverride(url)?.trimmingCharacters(in: .whitespacesAndNewlines),
+           let forced = Variant(rawValue: value) {
+            return forced
+        }
+
+        // "auto", missing and unrecognized values all require both signals.
+        let supported = (osVersion.majorVersion, osVersion.minorVersion) >= (26, 4)
+        return supported && hasSymbol("os_set_custom_x18_abi_enabled") ? .modern : .legacy
+    }
 
     // MARK: paths
 
