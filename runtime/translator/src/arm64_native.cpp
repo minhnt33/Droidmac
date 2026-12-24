@@ -246,19 +246,10 @@ static inline void macapk_enable_x18_preservation(void) {}
 #endif
 
 // ---------------------------------------------------------------------------
-// x18 CAPABILITY GATE (v1.0.1021). Owner set macOS 26.4 as the minimum.
-//
-// Why a runtime probe and not just LSMinimumSystemVersion=26.4: that plist key
-// gates LaunchServices ONLY, and NEITHER real path goes through LaunchServices
-// -- the launcher spawns the runtime with Process(), the per-app stub execv()s
-// it, and every debug/ harness runs the bare binary. The plist is honesty; this
-// is the enforcement.
-//
-// And a version compare alone would not be enough even so, because the
-// entitlement can be MISSING ON A HOST ABOVE THE FLOOR: build.sh's codesign
-// falls back to an unentitled ad-hoc sign on failure, and a resign with the
-// wrong plist has already shipped once (v1.0.1017). A capability probe catches
-// every one of those; a version check catches none of them.
+// x18 CAPABILITY GATE. The legacy executable relies on XNU's pre-13 SDK
+// compatibility behavior. The canonical executable relies on the entitled
+// macOS 26.4+ toggle. Neither the stamp nor the entitlement proves survival,
+// and direct exec paths bypass LaunchServices. Measure in the running process.
 //
 // What "not active" costs if we let it through: XNU zeroes x18 on EVERY return
 // to EL0 -- syscalls AND async preemption -- so guest Bionic code, which uses
@@ -313,15 +304,33 @@ static void macapk_x18_install_guest_tls() {
     macapk_x18_probe_set(reinterpret_cast<uint64_t>(s_tls));     // set x18 LAST
 }
 
-// true iff guest x18 will actually survive on this host. Memoized: the probe
-// costs a few ms and the answer cannot change within a process.
-static bool macapk_x18_capability_ok() {
-    static int memo = -1;
-    if (memo >= 0) return memo != 0;
+// Only the main executable's SDK identifies the expected mechanism for logs.
+// Return zero if the stamp is unavailable. It never decides capability.
+static uint32_t macapk_x18_main_sdk() {
+    const auto* mh = reinterpret_cast<const mach_header_64*>(_dyld_get_image_header(0));
+    if (!mh || mh->magic != MH_MAGIC_64 || mh->filetype != MH_EXECUTE) return 0;
+    const auto* p = reinterpret_cast<const uint8_t*>(mh + 1);
+    size_t remaining = mh->sizeofcmds;
+    for (uint32_t i = 0; i < mh->ncmds && remaining >= sizeof(load_command); ++i) {
+        const auto* lc = reinterpret_cast<const load_command*>(p);
+        if (lc->cmdsize < sizeof(load_command) || lc->cmdsize > remaining) break;
+        if (lc->cmd == LC_BUILD_VERSION && lc->cmdsize >= sizeof(build_version_command))
+            return reinterpret_cast<const build_version_command*>(p)->sdk;
+        remaining -= lc->cmdsize;
+        p += lc->cmdsize;
+    }
+    return 0;
+}
 
-    // (a) Is the kernel even capable? os_set_custom_x18_abi_enabled is
-    //     API_AVAILABLE(macos(26.4)); its absence is a definitive "OS too old"
-    //     with no timing sensitivity and no false-fail risk. We only test for
+static bool macapk_x18_capability_ok() {
+    // Cache the signed pid (+pass, -fail) so a fork cannot inherit a pass.
+    static std::atomic<pid_t> memo{0};
+    const pid_t pid = getpid();
+    pid_t cached = memo.load(std::memory_order_relaxed);
+    if (cached == pid || cached == -pid) return cached == pid;
+
+    // (a) API availability is diagnostic only. On 15.8 the legacy executable
+    //     preserves x18 even though the API is absent. We only test for
     //     the SYMBOL -- we NEVER call it, and that is deliberate rather than
     //     cautious. Apple's API puts the thread into a mode where x18 is a
     //     plain GPR and macOS is OFF-LIMITS: "code running after
@@ -338,39 +347,46 @@ static bool macapk_x18_capability_ok() {
     const bool have_api =
         dlsym(RTLD_DEFAULT, "os_set_custom_x18_abi_enabled") != nullptr;
 
-    // (b) Does it actually work HERE? Catches a stripped/absent entitlement on
-    //     an otherwise new-enough host, which (a) cannot see. usleep() blocks,
-    //     so the thread is genuinely descheduled and really does take the EL0
-    //     return path we care about; a few rounds is plenty to catch a wipe.
-    bool survives = false;
-    if (have_api) {
-        macapk_enable_x18_preservation();
-        static const uint64_t kSentinel = 0xdeadbeefcafebabeULL;
-        survives = true;
-        for (int i = 0; i < 8 && survives; ++i) {
-            macapk_x18_probe_set(kSentinel);
-            usleep(1200);
-            if (macapk_x18_probe_get() != kSentinel) survives = false;
-        }
+    // (b) On 15.8 TPIDR_EL0 bit 48 reads back zero even on success.
+    // Force EL0 returns and check the register itself on both variants.
+    macapk_enable_x18_preservation();
+    static const uint64_t kSentinel = 0xdeadbeefcafebabeULL;
+    bool survives = true;
+    for (int i = 0; i < 8 && survives; ++i) {
+        macapk_x18_probe_set(kSentinel);
+        usleep(1200);
+        if (macapk_x18_probe_get() != kSentinel) survives = false;
     }
 
-    const bool ok = have_api && survives;
+    const bool ok = survives;
+    // Concurrent first loads share the first completed result and one log.
+    if (!memo.compare_exchange_strong(cached, ok ? pid : -pid, std::memory_order_relaxed))
+        return cached == pid;
+
+    const uint32_t sdk = macapk_x18_main_sdk();
+    const bool legacy = sdk && sdk < (13u << 16);
+    const char* variant = !sdk ? "unknown" : legacy ? "legacy" : "canonical";
+    std::fprintf(stderr, "[x18] variant=%s have_api=%d survives=%d pid=%d\n",
+                 variant, have_api, survives, (int)pid);
     if (!ok) {
+        const char* expected = !sdk ? "a valid main executable LC_BUILD_VERSION SDK stamp"
+            : legacy ? "XNU preserve_x18 via the pre-13 SDK stamp"
+                     : "macOS 26.4+ TPIDR_EL0 bit 48 with the "
+                       "com.apple.security.custom-x18-abi-toggle entitlement";
         std::fprintf(stderr,
-            "[x18] FATAL: x18 preservation is NOT ACTIVE on this host "
-            "(os_set_custom_x18_abi_enabled=%s, probe=%s).\n"
-            "[x18]   arm64 guest code would silently corrupt memory: XNU zeroes "
-            "x18 on every return to userspace,\n"
-            "[x18]   and Bionic uses it as the TLS base.\n"
-            "[x18]   Requires macOS 26.4+ AND the "
-            "com.apple.security.custom-x18-abi-toggle entitlement.\n"
+            "[x18] FATAL: x18 preservation is NOT ACTIVE (variant=%s). Expected %s.\n"
+            "[x18]   Losing Bionic's x18 TLS base would silently corrupt memory.\n"
             "[x18]   Refusing to load arm64 guest code. Override at your own "
             "risk with MACAPK_ALLOW_UNSAFE_X18=1.\n",
-            have_api ? "present" : "ABSENT (macOS < 26.4)",
-            have_api ? (survives ? "pass" : "CLOBBERED") : "not run");
+            variant, expected);
     }
-    memo = ok ? 1 : 0;
     return ok;
+}
+
+// C ABI for runtime and elfexec startup. The lazy load gate shares this result.
+extern "C" __attribute__((visibility("default")))
+int __macapk_x18_eager_probe() {
+    return macapk_x18_capability_ok() ? 1 : 0;
 }
 #else
 static bool macapk_x18_capability_ok() { return true; }
@@ -8375,29 +8391,9 @@ void Image::install_x18_generic_rewrite() {
     // to fix Temple Run 2 (renders, 0 traps) with ZERO regression on Crossy
     // (renders its grass-green menu) / OpenGD / the protected set.
     //
-    // ⚠ CORRECTED v1.0.1020: DO NOT DEFAULT THIS OFF. The note below argued the
-    // pass was "arguably REDUNDANT" because the kernel sdk<13 LC_BUILD_VERSION
-    // gate handled x18 process-wide. THAT GATE WAS DELETED AT v1.0.1018, so the
-    // premise is gone -- and on a host below macOS 26.4 the entitlement path does
-    // not exist either (XNU does not read TPIDR_EL0 bit 48 before 26.4), which
-    // makes THIS PASS THE ONLY x18 PROTECTION THERE. Reading the stale note and
-    // acting on it would remove the last line of defence on exactly the hosts
-    // that need it most. Historical reasoning follows, kept because (a) and (b)
-    // are still valid on their own terms.
-    //
-    // NOTE (v1.0.588, PREMISE NOW FALSE): this pass was called arguably REDUNDANT
-    // because kernel preserve_x18 (LC_BUILD_VERSION sdk<13.0, v581, DELETED
-    // v1.0.1018) handled x18 process-wide -- and a v588
-    // experiment defaulting it OFF passed the protected sweep 7/7 (incl.
-    // Crossy/Unity). BUT default-off was NOT shipped: (a) it does NOT fix MCPE
-    // (the renoir glyph crash at file 0x7c1f2bc reproduces with the rewrite OFF,
-    // so the v588 "x18 corrupts MCPE" hypothesis was WRONG -- the earlier
-    // "stable" x18-off runs merely STALLED before reaching the renoir stage), and
-    // (b) the pinned Subway all-SIMD-live residual (un-swept) makes a blanket
-    // default-off risky without re-testing sustained Unity gameplay on kernel
-    // preserve_x18 alone. Deferred as a future cleanup. See
-    // docs/mcpe-v8-x18-rewrite-torn-pointer_2026-07-06.md + the v588 Current_State
-    // entry.
+    // Keep this independent of the capability probe on both variants.
+    // On 15.8 a bare fork child loses the legacy stamp's x18 preservation
+    // but inherits the rewritten guest instructions (docs/x18-spike-verdict.md).
     const char* g = std::getenv("MACAPK_X18_REWRITE_GENERIC");
     if (g && g[0] == '0') return;            // explicit opt-out only
     if (!base_) return;
