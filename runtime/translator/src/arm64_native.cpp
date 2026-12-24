@@ -373,11 +373,23 @@ int __macapk_x18_eager_probe() {
     return macapk_x18_capability_ok() ? 1 : 0;
 }
 
+// Install this thread's guest TLS block into x18 if it has none yet. Exported
+// for the tripwire tests. Returns true when the thread now holds a block.
+extern "C" __attribute__((visibility("default")))
+int __macapk_x18_ensure_guest_tls() {
+    macapk_x18_install_guest_tls();
+    return s_x18_guest_tls_block != nullptr;
+}
+
 // Legacy tripwire, called at guest->shim entry points. It only ever tests for
 // zero, never for an expected value: ShadowCallStack guests and
 // MACAPK_GUEST_TLS=0 legitimately leave other values in x18. A zero x18 under
-// the legacy stamp means XNU wiped it. A guest fork child is exempt: it loses
-// x18 by design and runs on the inherited generic rewrite.
+// the legacy stamp means XNU wiped it ONLY if this thread had a guest TLS block
+// installed (run_init_array installs one on the loader thread alone). A thread
+// that entered guest code from the JVM/JNI or a guest pthread never had x18 set,
+// so x18 == 0 there is "never installed", not a wipe: install the block (as the
+// loader path does) and continue. A guest fork child is exempt: it loses x18 by
+// design and runs on the inherited generic rewrite.
 // MACAPK_X18_TRIPWIRE_RANGE=1 (debug only) also requires x18 to point into
 // this thread's guest TLS block.
 extern "C" __attribute__((visibility("default")))
@@ -385,6 +397,10 @@ void __macapk_x18_tripwire(const char* site) {
     if (!macapk_x18_legacy_variant()) return;
     const uint64_t x18 = macapk_x18_probe_get();
     if (macapk_x18_guest_fork_child_unprotected.load(std::memory_order_relaxed)) return;
+    if (x18 == 0 && !s_x18_guest_tls_block) {
+        macapk_x18_install_guest_tls();
+        return;
+    }
     if (x18 == 0) {
         std::fprintf(stderr,
             "[x18] TRIPWIRE: x18 == 0 at shim entry (%s) pid=%d; XNU wiped the "

@@ -39,9 +39,10 @@ cat >"$TMP/probe.c" <<'EOF'
 #include <stdlib.h>
 #include <stdint.h>
 typedef void (*tripwire_fn)(const char *);
-// argv: <shim> <x18 value, decimal or 0x..> <fork-child flag 0|1>
+// argv: <shim> <x18 value, decimal or 0x..> <fork-child flag 0|1> [install]
+// "install" first installs a guest TLS block on this thread (so x18==0 afterwards is a real wipe).
 int main(int argc, char **argv) {
-    if (argc != 4) return 90;
+    if (argc != 4 && argc != 5) return 90;
     void *h = dlopen(argv[1], RTLD_NOW);
     if (!h) return 91;
     tripwire_fn f = (tripwire_fn)dlsym(h, "__macapk_x18_tripwire");
@@ -51,6 +52,11 @@ int main(int argc, char **argv) {
         if (!flag) return 93;
         *flag = true;
     }
+    if (argc == 5) {
+        typedef int (*ensure_fn)(void);
+        ensure_fn ensure = (ensure_fn)dlsym(h, "__macapk_x18_ensure_guest_tls");
+        if (!ensure || !ensure()) return 94;
+    }
     uint64_t v = strtoull(argv[2], 0, 0);
     const char *site = "cases-site";
     fflush(stdout); fflush(stderr);
@@ -58,6 +64,9 @@ int main(int argc, char **argv) {
                      :: "r"(f), "r"(site), "r"(v) : "x0", "x1", "x2", "x3", "x4", "x5", "x6",
                         "x7", "x8", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16",
                         "x17", "x30", "memory", "cc");
+    uint64_t after;
+    __asm__ volatile("mov %0, x18" : "=r"(after));
+    fprintf(stderr, "x18-after=%s\n", after ? "set" : "zero");
     puts("returned");
     return 0;
 }
@@ -75,25 +84,36 @@ vtool -set-build-version macos 15.0 12.0 -replace -output "$TMP/probe_legacy" "$
   }
 codesign -f -s - --entitlements "$ENT" "$TMP/probe_legacy" >/dev/null 2>&1
 
-# run <variant> <x18> <flag> [ENV=VAL...]: sets OUT ERR RC
+# run <variant> <x18> <flag> [ENV=VAL...]: sets OUT ERR RC. INSTALL=install (set by the caller)
+# makes the probe install a guest TLS block first.
+INSTALL=""
 run() {
   local v="$1" x="$2" f="$3"
   shift 3
   OUT="$(
     unset MACAPK_X18_TRIPWIRE_RANGE
     for kv in "$@"; do export "${kv?}"; done
-    "$TMP/probe_$v" "$SHIM" "$x" "$f" 2>"$TMP/err"
+    "$TMP/probe_$v" "$SHIM" "$x" "$f" $INSTALL 2>"$TMP/err"
   )"
   RC=$?
   ERR="$(cat "$TMP/err")"
 }
 silent() { [ "$RC" -eq 0 ] && [ "$OUT" = "returned" ] && ! printf '%s\n' "$ERR" | grep -q TRIPWIRE; }
 
-# 1. x18==0 at legacy shim entry aborts (SIGABRT) with the log line naming the site.
+# 1. x18==0 after a guest TLS block was installed on the thread (real wipe) aborts (SIGABRT)
+# with the log line naming the site.
+INSTALL=install
 run legacy 0 0
+INSTALL=""
 if [ "$RC" -eq 134 ] && printf '%s\n' "$ERR" | grep -Eq '\[x18\] TRIPWIRE: x18 == 0 at shim entry \(cases-site\) pid=[0-9]+'; then
   ok "legacy x18=0 aborts with log line"
 else bad "legacy zero" "rc=$RC out=$OUT err=$ERR"; fi
+
+# 1b. x18==0 on a thread that never had a TLS block (JVM/JNI-entered): no abort, block installed.
+run legacy 0 0
+if silent && printf '%s\n' "$ERR" | grep -q 'x18-after=set'; then
+  ok "never-installed thread: no abort, x18 repaired"
+else bad "never-installed thread" "rc=$RC out=$OUT err=$ERR"; fi
 
 # 2. Fork-child flag set: the same zeroed x18 does not abort.
 run legacy 0 1
@@ -108,7 +128,9 @@ if [ "$s1" -eq 1 ] && silent; then ok "non-zero x18 values never trip"; else bad
 
 # 4. Debug range flag never makes the zero check weaker and never fires without a guest TLS
 # block to compare against (a bare probe has none): zero still aborts, non-zero stays silent.
+INSTALL=install
 run legacy 0 0 MACAPK_X18_TRIPWIRE_RANGE=1
+INSTALL=""
 zero_rc=$RC
 run legacy 0x1234 0 MACAPK_X18_TRIPWIRE_RANGE=1
 if [ "$zero_rc" -eq 134 ] && silent; then

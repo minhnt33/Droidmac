@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # x18_tripwire_test.sh -- P2-TRIPWIRE (phase 124, AC-18/AC-39): the legacy tripwire at
-# guest->shim entry aborts with a log line when x18 == 0, is silent for a non-zero x18
+# guest->shim entry aborts with a log line when a thread that HAD a guest TLS block installed
+# finds x18 == 0 (a real XNU wipe), installs a block instead of aborting on a thread that never
+# had one (JVM/JNI-entered or guest pthread; x18 was never set), is silent for a non-zero x18
 # (never compares against an expected value), is exempt for a guest fork child
 # (macapk_x18_guest_fork_child_unprotected), and is inactive in the canonical variant.
 #
@@ -43,7 +45,9 @@ cat >"$TMP/probe.c" <<'EOF'
 #include <string.h>
 #include <stdint.h>
 typedef void (*tripwire_fn)(const char *);
-// argv: <shim> <x18 mode: zero|keep|odd> <fork-child flag: 0|1>
+// argv: <shim> <x18 mode: zero|wipe|odd> <fork-child flag: 0|1>
+// zero = fresh thread, no TLS block ever installed; wipe = block installed, then x18 zeroed.
+// A return reports "x18-after=set|zero" on stderr so the test can see the repair.
 int main(int argc, char **argv) {
     if (argc != 4) return 90;
     void *h = dlopen(argv[1], RTLD_NOW);
@@ -58,7 +62,12 @@ int main(int argc, char **argv) {
     fflush(stdout);
     fflush(stderr);
     const char *site = "probe";
-    if (!strcmp(argv[2], "zero")) {
+    if (!strcmp(argv[2], "wipe")) {
+        typedef int (*ensure_fn)(void);
+        ensure_fn ensure = (ensure_fn)dlsym(h, "__macapk_x18_ensure_guest_tls");
+        if (!ensure || !ensure()) { fprintf(stderr, "ensure tls failed\n"); return 94; }
+    }
+    if (!strcmp(argv[2], "zero") || !strcmp(argv[2], "wipe")) {
         __asm__ volatile("mov x18, xzr\n\tmov x0, %1\n\tblr %0"
                          :: "r"(f), "r"(site) : "x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7",
                             "x8", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16", "x17",
@@ -70,6 +79,9 @@ int main(int argc, char **argv) {
                             "x5", "x6", "x7", "x8", "x9", "x10", "x11", "x12", "x13", "x14", "x15",
                             "x16", "x17", "x30", "memory", "cc");
     }
+    uint64_t after;
+    __asm__ volatile("mov %0, x18" : "=r"(after));
+    fprintf(stderr, "x18-after=%s\n", after ? "set" : "zero");
     puts("returned");
     return 0;
 }
@@ -94,10 +106,16 @@ run() {
 }
 LOG='\[x18\] TRIPWIRE: x18 == 0 at shim entry \(probe\) pid='
 
-run legacy zero 0
+run legacy wipe 0
 if [ "$RC" -eq 134 ] && printf '%s\n' "$ERR" | grep -Eq "$LOG"; then
-  ok "legacy, x18=0 aborts with the tripwire log line (rc=$RC)"
-else bad "legacy x18=0" "rc=$RC out=$OUT err=$ERR"; fi
+  ok "legacy, TLS installed then x18=0 (real wipe) aborts with the tripwire log line (rc=$RC)"
+else bad "legacy real wipe" "rc=$RC out=$OUT err=$ERR"; fi
+
+run legacy zero 0
+if [ "$RC" -eq 0 ] && [ "$OUT" = "returned" ] && ! printf '%s\n' "$ERR" | grep -q TRIPWIRE &&
+  printf '%s\n' "$ERR" | grep -q 'x18-after=set'; then
+  ok "legacy, thread that never had TLS (x18=0): no abort, TLS block installed into x18"
+else bad "legacy never-installed thread" "rc=$RC out=$OUT err=$ERR"; fi
 
 run legacy zero 1
 if [ "$RC" -eq 0 ] && [ "$OUT" = "returned" ] && ! printf '%s\n' "$ERR" | grep -q TRIPWIRE; then
