@@ -2324,6 +2324,7 @@ struct LauncherView: View {
     // button) instead of cluttering the main window. Keeps the main view
     // to just: install drop zone -> app grid -> status.
     @State private var showSettings: Bool = false
+    @State private var showCrashReports: Bool = false
     // v1.0.1171: Accounts is its OWN top-level panel, not a Settings section.
     // An account is not a preference: it decides whether an app bought on
     // Google Play will run at all, so it has to be findable without opening a
@@ -3126,7 +3127,11 @@ struct LauncherView: View {
                     HStack(alignment: .firstTextBaseline) {
                         Text("Diagnostics")
                         Spacer()
+                        Button("Crash reports...") { showCrashReports = true }
                         Button("Reveal logs folder") { revealLogsFolder() }
+                    }
+                    .sheet(isPresented: $showCrashReports) {
+                        CrashReportView(onClose: { showCrashReports = false })
                     }
                     Text("install.log records every install attempt, including "
                        + "the installer's own output when one fails. Send this "
