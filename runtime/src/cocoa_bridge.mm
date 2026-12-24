@@ -10089,6 +10089,94 @@ static void macapk_host_aim_toggle(void);   // P3-CONTROLS-AIM
 }
 @end
 
+// View > Start/Stop Recording (screen_recorder.h). Same self-capture frames as
+// Screenshot, encoded to H.264 in ~/Pictures/Droidmac; never Screen Recording.
+#include "macapk/screen_recorder.h"
+@interface MacApkRecordingTarget : NSObject <NSMenuItemValidation> {
+    NSString* _appTitle;
+    macapk::rec::Session* _session;
+    NSMenuItem* _item;   // not retained: owned by the menu
+    BOOL _stopping;
+}
+- (instancetype)initWithAppTitle:(NSString*)title item:(NSMenuItem*)item;
+@end
+@implementation MacApkRecordingTarget
+- (instancetype)initWithAppTitle:(NSString*)title item:(NSMenuItem*)item {
+    if ((self = [super init])) {
+        _appTitle = [title copy];
+        _item = item;
+        _session = new macapk::rec::Session();
+    }
+    return self;
+}
+- (void)dealloc {
+    delete _session;
+    [_appTitle release];
+    [super dealloc];
+}
+- (void)macapkToggleRecording:(id)sender {
+    (void)sender;
+    if (_stopping) return;
+    if (_session->Active()) {
+        _stopping = YES;
+        [_item setTitle:@"Saving Recording..."];
+        _session->Stop([self](const std::string& saved) {
+            std::string path = saved;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                _stopping = NO;
+                [_item setTitle:@"Start Recording"];
+                if (path.empty()) {
+                    std::fprintf(stderr, "[W] recording: nothing was saved\n");
+                    NSBeep();
+                    return;
+                }
+                std::fprintf(stderr, "[I] recording: saved %s\n", path.c_str());
+                NSURL* url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path.c_str()]];
+                if (url) [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[url]];
+            });
+        });
+        return;
+    }
+    const char* home = std::getenv("HOME");
+    if (!_session->Start("/tmp", (int)getpid(),
+                         macapk::shot::ScreenshotDir(home ? home : ""),
+                         _appTitle ? [_appTitle UTF8String] : "")) {
+        std::fprintf(stderr, "[W] recording: cannot start\n");
+        NSBeep();
+        return;
+    }
+    [_item setTitle:@"Stop Recording"];
+}
+- (BOOL)validateMenuItem:(NSMenuItem*)item {
+    if ([item action] == @selector(macapkToggleRecording:)) {
+        if (!_stopping && !_session->Active()) [item setTitle:@"Start Recording"];
+        return !_stopping;
+    }
+    return YES;
+}
+@end
+static MacApkRecordingTarget* g_recording_target = nil;
+
+// Adds the recording item to the View menu once the menu bar is built.
+static void install_recording_item(NSMenu* mainMenu, NSString* appTitle) {
+    if (g_recording_target) return;
+    for (NSMenuItem* top in [mainMenu itemArray]) {
+        NSMenu* sub = [top submenu];
+        if (!sub || ![[sub title] isEqualToString:@"View"]) continue;
+        // Cmd+Opt+R: unique among the menu shortcuts (test/recording/run.sh).
+        NSMenuItem* rec = [[NSMenuItem alloc] initWithTitle:@"Start Recording"
+                                                     action:@selector(macapkToggleRecording:)
+                                              keyEquivalent:@"r"];
+        [rec setKeyEquivalentModifierMask:NSEventModifierFlagCommand | NSEventModifierFlagOption];
+        g_recording_target = [[MacApkRecordingTarget alloc] initWithAppTitle:appTitle item:rec];
+        [rec setTarget:g_recording_target];
+        [rec setToolTip:@"Record the app to a movie in Pictures/Droidmac. Needs no screen-recording permission."];
+        [sub addItem:rec];
+        [rec release];
+        return;
+    }
+}
+
 // Camera menu target (screen_camera.h). The menu exists only in an app that has
 // opened a camera, and its state is read back from screen_camera.mm each time it
 // opens, so the checkmark cannot disagree with what is happening: if macOS
@@ -10567,6 +10655,7 @@ static void install_menu_bar(NSString* appTitle) {
 
     // The Camera menu is added later, by the first camera the app opens.
     macapk_screencam_set_menu_handler(&macapk_camera_menu_handler);
+    install_recording_item(mainMenu, appTitle);
 }
 
 static void recenter_placeholder_next_cycle() {

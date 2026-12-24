@@ -139,6 +139,9 @@ set(MACAPK_RUNTIME_SOURCES
     # Camera menu's "Share Screen in Camera", off until the user ticks it.
     # See include/macapk/screen_camera.h.
     src/screen_camera.mm
+    # View > Start/Stop Recording: self-captured frames -> AVAssetWriter H.264 .mov.
+    # See include/macapk/screen_recorder.h.
+    src/screen_recorder.mm
     # Host game controllers -> Android gamepads (GameController.framework, rung 1:
     # macOS already abstracts Xbox / PlayStation / Switch / MFi controllers; IOKit
     # only to read each controller's USB/Bluetooth vendor and product ids).
@@ -226,6 +229,10 @@ set_source_files_properties(src/user_verification_bridge.mm
 # screen_camera.mm: ScreenCaptureKit completion handlers and stream outputs
 # outlive the calls that create them.
 set_source_files_properties(src/screen_camera.mm
+    PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+# screen_recorder.mm: the writer's completion handler and the worker thread
+# hold AV objects past the calls that create them.
+set_source_files_properties(src/screen_recorder.mm
     PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 # video_caps_probe.mm: the host-probed MediaCodecInfo profile/level table;
 # ARC because the offline gate debug/vtcaps_gate.sh builds it standalone the
