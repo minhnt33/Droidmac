@@ -35,7 +35,7 @@ PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 . "$SCRIPT_DIR/sdk_fallback.sh"
 LAUNCHER_DIR="$PROJECT_DIR/launcher"
 RUNTIME_BIN="$PROJECT_DIR/runtime/build/bin/macapk-runtime"
-BUILD_DIR="$PROJECT_DIR/build"
+BUILD_DIR="${MACAPK_BUILD_DIR:-$PROJECT_DIR/build}"
 APP_DIR="$BUILD_DIR/Droidmac.app"
 CONTENTS="$APP_DIR/Contents"
 MACOS_DIR="$CONTENTS/MacOS"
@@ -108,9 +108,13 @@ echo "[1/5] Compiling launcher Swift sources..."
 # used for .apk handler registration, whose LaunchServices C predecessor
 # is API_DEPRECATED and banned here.
 SWIFT_TARGET="arm64-apple-macos15.0"
+SWIFT_OPT_FLAGS=(-O)
+if [ "${MACAPK_DEBUG_BUILD:-0}" = "1" ]; then
+    SWIFT_OPT_FLAGS=(-Onone -D DEBUG)
+fi
 
 swiftc \
-    -O \
+    "${SWIFT_OPT_FLAGS[@]}" \
     -parse-as-library \
     -target "$SWIFT_TARGET" \
     -framework AppKit \
@@ -144,7 +148,7 @@ swiftc \
 echo "[2/5] Compiling per-app stub template..."
 mkdir -p "$RESOURCES_DIR/appstub"
 swiftc \
-    -O \
+    "${SWIFT_OPT_FLAGS[@]}" \
     -parse-as-library \
     -target "$SWIFT_TARGET" \
     -framework AppKit \
@@ -169,7 +173,7 @@ codesign --force --sign - --identifier com.droidmac.appstub \
 echo "[3/5] Compiling macapk-installhelper..."
 mkdir -p "$CONTENTS/bin"
 swiftc \
-    -O \
+    "${SWIFT_OPT_FLAGS[@]}" \
     -parse-as-library \
     -target "$SWIFT_TARGET" \
     -framework AppKit \
@@ -191,7 +195,7 @@ LOC_APP="$CONTENTS/Helpers/Droidmac Location.app"
 rm -rf "$LOC_APP"
 mkdir -p "$LOC_APP/Contents/MacOS"
 swiftc \
-    -O \
+    "${SWIFT_OPT_FLAGS[@]}" \
     -parse-as-library \
     -target "$SWIFT_TARGET" \
     -framework CoreLocation \
