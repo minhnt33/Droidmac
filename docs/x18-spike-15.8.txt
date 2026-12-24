@@ -1,0 +1,2508 @@
+# Droidmac x18 spike — raw output (macOS 15.8)
+# Host: macOS 15.8 (24H23), Apple Silicon M1
+# Xcode: 26.1 (17B55), SDK macOS 26.1
+# Stamps tested: control sdk 26.1 (ctl26), platform_version minos 15.0/sdk 12.0 (plat15), vtool restamp 12.0/12.0 (rs12), vtool restamp 15.0/12.0 (rs15); each with and without com.apple.security.custom-x18-abi-toggle
+# AMFI verdict: allowed (no kill; 56/56 runs EXIT=0, including hardened-runtime binaries carrying custom-x18-abi-toggle)
+# Verdict: docs/x18-spike-verdict.md
+# ---- raw output below (byte-for-byte copy of .builds/droidmac-spike/x18-spike-15.8.txt) ----
+Thu Dec 24 10:28:19 +07 2026
+##### BUILD
+++ dirname build.sh
++ cd .
++ sw_vers
+ProductName:		macOS
+ProductVersion:		15.8
+BuildVersion:		24H23
++ uname -a
+Darwin Minhs-MacBook-Pro.local 24.6.0 Darwin Kernel Version 24.6.0: Sun Aug 23 20:37:03 PDT 2026; root:xnu-11417.140.69.712.69~1/RELEASE_ARM64_T6000 arm64
++ sysctl hw.ncpu hw.model
+hw.ncpu: 10
+hw.model: MacBookPro18,2
++ xcodebuild -version
+Xcode 26.1
+Build version 17B55
++ xcrun --show-sdk-version
+26.1
++ clang -O1 -arch arm64 -dynamiclib -o libstub.dylib stub.c
++ codesign -f -s - libstub.dylib
+libstub.dylib: replacing existing signature
++ vtool -show-build libstub.dylib
+libstub.dylib:
+Load command 8
+      cmd LC_BUILD_VERSION
+  cmdsize 32
+ platform MACOS
+    minos 15.0
+      sdk 26.1
+   ntools 1
+     tool LD
+  version 1230.1
++ clang -O1 -arch arm64 -o raw_ctl26 probe.c
+probe.c:37:19: warning: 'syscall' is deprecated: first deprecated in macOS 10.12 - syscall(2) is unsupported; please switch to a supported interface. For SYS_kdebug_trace use kdebug_signpost(). [-Wdeprecated-declarations]
+   37 |     case 4: (void)syscall(SYS_getpid); break;
+      |                   ^
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/unistd.h:754:6: note: 'syscall' has been explicitly marked deprecated here
+  754 | int      syscall(int, ...);
+      |          ^
+1 warning generated.
++ clang -O1 -arch arm64 -Wl,-platform_version,macos,15.0,12.0 -o raw_plat15 probe.c
+probe.c:37:19: warning: 'syscall' is deprecated: first deprecated in macOS 10.12 - syscall(2) is unsupported; please switch to a supported interface. For SYS_kdebug_trace use kdebug_signpost(). [-Wdeprecated-declarations]
+   37 |     case 4: (void)syscall(SYS_getpid); break;
+      |                   ^
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/unistd.h:754:6: note: 'syscall' has been explicitly marked deprecated here
+  754 | int      syscall(int, ...);
+      |          ^
+1 warning generated.
++ vtool -set-build-version macos 12.0 12.0 -replace -output raw_rs12 raw_ctl26
++ vtool -set-build-version macos 15.0 12.0 -replace -output raw_rs15 raw_ctl26
++ for v in ctl26 plat15 rs12 rs15
++ echo '=== vtool -show-build raw_ctl26'
+=== vtool -show-build raw_ctl26
++ vtool -show-build raw_ctl26
+raw_ctl26:
+Load command 11
+      cmd LC_BUILD_VERSION
+  cmdsize 32
+ platform MACOS
+    minos 15.0
+      sdk 26.1
+   ntools 1
+     tool LD
+  version 1230.1
++ cp raw_ctl26 probe_ctl26
++ codesign --force --options runtime --sign - --entitlements ent-full.plist probe_ctl26
+probe_ctl26: replacing existing signature
++ ln -sf /Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_ctl26 link_ctl26
++ for v in ctl26 plat15 rs12 rs15
++ echo '=== vtool -show-build raw_plat15'
+=== vtool -show-build raw_plat15
++ vtool -show-build raw_plat15
+raw_plat15:
+Load command 11
+      cmd LC_BUILD_VERSION
+  cmdsize 32
+ platform MACOS
+    minos 15.0
+      sdk 12.0
+   ntools 1
+     tool LD
+  version 1230.1
++ cp raw_plat15 probe_plat15
++ codesign --force --options runtime --sign - --entitlements ent-full.plist probe_plat15
+probe_plat15: replacing existing signature
++ ln -sf /Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_plat15 link_plat15
++ for v in ctl26 plat15 rs12 rs15
++ echo '=== vtool -show-build raw_rs12'
+=== vtool -show-build raw_rs12
++ vtool -show-build raw_rs12
+raw_rs12:
+Load command 17
+      cmd LC_BUILD_VERSION
+  cmdsize 24
+ platform MACOS
+    minos 12.0
+      sdk 12.0
+   ntools 0
++ cp raw_rs12 probe_rs12
++ codesign --force --options runtime --sign - --entitlements ent-full.plist probe_rs12
+probe_rs12: replacing existing signature
++ ln -sf /Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_rs12 link_rs12
++ for v in ctl26 plat15 rs12 rs15
++ echo '=== vtool -show-build raw_rs15'
+=== vtool -show-build raw_rs15
++ vtool -show-build raw_rs15
+raw_rs15:
+Load command 17
+      cmd LC_BUILD_VERSION
+  cmdsize 24
+ platform MACOS
+    minos 15.0
+      sdk 12.0
+   ntools 0
++ cp raw_rs15 probe_rs15
++ codesign --force --options runtime --sign - --entitlements ent-full.plist probe_rs15
+probe_rs15: replacing existing signature
++ ln -sf /Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_rs15 link_rs15
++ cp raw_rs12 probe_rs12_nox18
++ codesign --force --options runtime --sign - --entitlements ent-nox18.plist probe_rs12_nox18
+probe_rs12_nox18: replacing existing signature
++ ln -sf /Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_rs12_nox18 link_rs12_nox18
++ cp raw_rs12 probe_rs12_plain
++ codesign --force --sign - probe_rs12_plain
+probe_rs12_plain: replacing existing signature
++ ln -sf /Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_rs12_plain link_rs12_plain
++ cp raw_ctl26 probe_ctl26_nox18
++ codesign --force --options runtime --sign - --entitlements ent-nox18.plist probe_ctl26_nox18
+probe_ctl26_nox18: replacing existing signature
++ ln -sf /Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_ctl26_nox18 link_ctl26_nox18
++ for f in probe_*
++ echo '=== probe_ctl26'
+=== probe_ctl26
++ vtool -show-build probe_ctl26
++ grep -E 'platform|minos|sdk'
+ platform MACOS
+    minos 15.0
+      sdk 26.1
++ codesign -d --entitlements - probe_ctl26
++ grep -E 'x18|allow-jit|Executable|flags'
+Executable=/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_ctl26
+	[Key] com.apple.security.cs.allow-jit
+	[Key] com.apple.security.custom-x18-abi-toggle
++ codesign -dv probe_ctl26
++ grep -E 'flags|Signature'
+CodeDirectory v=20500 size=661 flags=0x10002(adhoc,runtime) hashes=9+7 location=embedded
+Signature=adhoc
++ for f in probe_*
++ echo '=== probe_ctl26_nox18'
+=== probe_ctl26_nox18
++ vtool -show-build probe_ctl26_nox18
++ grep -E 'platform|minos|sdk'
+ platform MACOS
+    minos 15.0
+      sdk 26.1
++ codesign -d --entitlements - probe_ctl26_nox18
++ grep -E 'x18|allow-jit|Executable|flags'
+Executable=/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_ctl26_nox18
+	[Key] com.apple.security.cs.allow-jit
++ codesign -dv probe_ctl26_nox18
++ grep -E 'flags|Signature'
+CodeDirectory v=20500 size=667 flags=0x10002(adhoc,runtime) hashes=9+7 location=embedded
+Signature=adhoc
++ for f in probe_*
++ echo '=== probe_plat15'
+=== probe_plat15
++ vtool -show-build probe_plat15
++ grep -E 'platform|minos|sdk'
+ platform MACOS
+    minos 15.0
+      sdk 12.0
++ codesign -d --entitlements - probe_plat15
++ grep -E 'x18|allow-jit|Executable|flags'
+Executable=/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_plat15
+	[Key] com.apple.security.cs.allow-jit
+	[Key] com.apple.security.custom-x18-abi-toggle
++ codesign -dv probe_plat15
++ grep -E 'flags|Signature'
+CodeDirectory v=20500 size=662 flags=0x10002(adhoc,runtime) hashes=9+7 location=embedded
+Signature=adhoc
++ for f in probe_*
++ echo '=== probe_rs12'
+=== probe_rs12
++ vtool -show-build probe_rs12
++ grep -E 'platform|minos|sdk'
+ platform MACOS
+    minos 12.0
+      sdk 12.0
++ codesign -d --entitlements - probe_rs12
++ grep -E 'x18|allow-jit|Executable|flags'
+Executable=/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_rs12
+	[Key] com.apple.security.cs.allow-jit
+	[Key] com.apple.security.custom-x18-abi-toggle
++ codesign -dv probe_rs12
++ grep -E 'flags|Signature'
+CodeDirectory v=20500 size=660 flags=0x10002(adhoc,runtime) hashes=9+7 location=embedded
+Signature=adhoc
++ for f in probe_*
++ echo '=== probe_rs12_nox18'
+=== probe_rs12_nox18
++ vtool -show-build probe_rs12_nox18
++ grep -E 'platform|minos|sdk'
+ platform MACOS
+    minos 12.0
+      sdk 12.0
++ codesign -d --entitlements - probe_rs12_nox18
++ grep -E 'x18|allow-jit|Executable|flags'
+Executable=/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_rs12_nox18
+	[Key] com.apple.security.cs.allow-jit
++ codesign -dv probe_rs12_nox18
++ grep -E 'flags|Signature'
+CodeDirectory v=20500 size=666 flags=0x10002(adhoc,runtime) hashes=9+7 location=embedded
+Signature=adhoc
++ for f in probe_*
++ echo '=== probe_rs12_plain'
+=== probe_rs12_plain
++ vtool -show-build probe_rs12_plain
++ grep -E 'platform|minos|sdk'
+ platform MACOS
+    minos 12.0
+      sdk 12.0
++ codesign -d --entitlements - probe_rs12_plain
++ grep -E 'x18|allow-jit|Executable|flags'
+Executable=/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_rs12_plain
++ codesign -dv probe_rs12_plain
++ grep -E 'flags|Signature'
+CodeDirectory v=20400 size=498 flags=0x2(adhoc) hashes=9+2 location=embedded
+Signature=adhoc
++ for f in probe_*
++ echo '=== probe_rs15'
+=== probe_rs15
++ vtool -show-build probe_rs15
++ grep -E 'platform|minos|sdk'
+ platform MACOS
+    minos 15.0
+      sdk 12.0
++ grep -E 'x18|allow-jit|Executable|flags'
++ codesign -d --entitlements - probe_rs15
+Executable=/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_rs15
+	[Key] com.apple.security.cs.allow-jit
+	[Key] com.apple.security.custom-x18-abi-toggle
++ grep -E 'flags|Signature'
++ codesign -dv probe_rs15
+CodeDirectory v=20500 size=660 flags=0x10002(adhoc,runtime) hashes=9+7 location=embedded
+Signature=adhoc
+##### SHORT RUNS (8 rounds each)
+--- variant=ctl26 round=1
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 11/160 bit48_end=0
+RESULT b_threads20 197/3200 bit48_end=0
+RESULT c1_sigusr1_raise 0/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=661) 210416417/210418000 bit48_end=1
+RESULT d_fork_child 8/160 bit48_end=0
+RESULT d2_fork_child_new_thread 6/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 14/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 10/160 bit48_end=0
+EXIT=0
+--- variant=ctl26 round=2
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 8/160 bit48_end=0
+RESULT b_threads20 201/3200 bit48_end=0
+RESULT c1_sigusr1_raise 0/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=857) 226809687/226812000 bit48_end=1
+RESULT d_fork_child 12/160 bit48_end=0
+RESULT d2_fork_child_new_thread 10/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 17/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 10/160 bit48_end=0
+EXIT=0
+--- variant=ctl26 round=3
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 12/160 bit48_end=0
+RESULT b_threads20 244/3200 bit48_end=0
+RESULT c1_sigusr1_raise 0/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=823) 268250177/268252000 bit48_end=1
+RESULT d_fork_child 12/160 bit48_end=0
+RESULT d2_fork_child_new_thread 13/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 9/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 12/160 bit48_end=0
+EXIT=0
+--- variant=ctl26 round=4
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 10/160 bit48_end=0
+RESULT b_threads20 221/3200 bit48_end=0
+RESULT c1_sigusr1_raise 0/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1784) 654398862/654404000 bit48_end=1
+RESULT d_fork_child 5/160 bit48_end=0
+RESULT d2_fork_child_new_thread 9/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 10/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 8/160 bit48_end=0
+EXIT=0
+--- variant=ctl26 round=5
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 14/160 bit48_end=0
+RESULT b_threads20 221/3200 bit48_end=0
+RESULT c1_sigusr1_raise 0/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1556) 560873570/560878000 bit48_end=1
+RESULT d_fork_child 9/160 bit48_end=0
+RESULT d2_fork_child_new_thread 12/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 13/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 11/160 bit48_end=0
+EXIT=0
+--- variant=ctl26 round=6
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 11/160 bit48_end=0
+RESULT b_threads20 209/3200 bit48_end=0
+RESULT c1_sigusr1_raise 0/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1513) 563332658/563336000 bit48_end=1
+RESULT d_fork_child 13/160 bit48_end=0
+RESULT d2_fork_child_new_thread 12/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 12/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 14/160 bit48_end=0
+EXIT=0
+--- variant=ctl26 round=7
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 15/160 bit48_end=0
+RESULT b_threads20 202/3200 bit48_end=0
+RESULT c1_sigusr1_raise 0/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1909) 732470473/732476000 bit48_end=1
+RESULT d_fork_child 19/160 bit48_end=0
+RESULT d2_fork_child_new_thread 17/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 12/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 7/160 bit48_end=0
+EXIT=0
+--- variant=ctl26 round=8
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 13/160 bit48_end=0
+RESULT b_threads20 213/3200 bit48_end=0
+RESULT c1_sigusr1_raise 0/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=738) 215244576/215246000 bit48_end=1
+RESULT d_fork_child 13/160 bit48_end=0
+RESULT d2_fork_child_new_thread 14/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 13/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 9/160 bit48_end=0
+EXIT=0
+--- variant=ctl26_nox18 round=1
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 13/160 bit48_end=0
+RESULT b_threads20 289/3200 bit48_end=0
+RESULT c1_sigusr1_raise 0/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=636) 171778924/171780000 bit48_end=1
+RESULT d_fork_child 13/160 bit48_end=0
+RESULT d2_fork_child_new_thread 16/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 13/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 15/160 bit48_end=0
+EXIT=0
+--- variant=ctl26_nox18 round=2
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 12/160 bit48_end=0
+RESULT b_threads20 271/3200 bit48_end=0
+RESULT c1_sigusr1_raise 0/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=674) 175756705/175758000 bit48_end=1
+RESULT d_fork_child 16/160 bit48_end=0
+RESULT d2_fork_child_new_thread 15/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 11/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 15/160 bit48_end=0
+EXIT=0
+--- variant=ctl26_nox18 round=3
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 11/160 bit48_end=0
+RESULT b_threads20 224/3200 bit48_end=0
+RESULT c1_sigusr1_raise 0/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1195) 404233493/404236000 bit48_end=1
+RESULT d_fork_child 14/160 bit48_end=0
+RESULT d2_fork_child_new_thread 15/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 14/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 17/160 bit48_end=0
+EXIT=0
+--- variant=ctl26_nox18 round=4
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 19/160 bit48_end=0
+RESULT b_threads20 291/3200 bit48_end=0
+RESULT c1_sigusr1_raise 0/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1391) 478062981/478066000 bit48_end=1
+RESULT d_fork_child 14/160 bit48_end=0
+RESULT d2_fork_child_new_thread 17/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 13/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 18/160 bit48_end=0
+EXIT=0
+--- variant=ctl26_nox18 round=5
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 15/160 bit48_end=0
+RESULT b_threads20 232/3200 bit48_end=0
+RESULT c1_sigusr1_raise 0/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1032) 330205976/330208000 bit48_end=1
+RESULT d_fork_child 18/160 bit48_end=0
+RESULT d2_fork_child_new_thread 18/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 18/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 19/160 bit48_end=0
+EXIT=0
+--- variant=ctl26_nox18 round=6
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 14/160 bit48_end=0
+RESULT b_threads20 266/3200 bit48_end=0
+RESULT c1_sigusr1_raise 0/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1156) 374891920/374894000 bit48_end=1
+RESULT d_fork_child 15/160 bit48_end=0
+RESULT d2_fork_child_new_thread 12/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 15/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 11/160 bit48_end=0
+EXIT=0
+--- variant=ctl26_nox18 round=7
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 11/160 bit48_end=0
+RESULT b_threads20 203/3200 bit48_end=0
+RESULT c1_sigusr1_raise 0/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1716) 695518143/695522000 bit48_end=1
+RESULT d_fork_child 16/160 bit48_end=0
+RESULT d2_fork_child_new_thread 17/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 17/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 20/160 bit48_end=0
+EXIT=0
+--- variant=ctl26_nox18 round=8
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 17/160 bit48_end=0
+RESULT b_threads20 274/3200 bit48_end=0
+RESULT c1_sigusr1_raise 0/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1321) 463367122/463370000 bit48_end=1
+RESULT d_fork_child 18/160 bit48_end=0
+RESULT d2_fork_child_new_thread 18/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 14/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 17/160 bit48_end=0
+EXIT=0
+--- variant=plat15 round=1
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1915) 833720000/833720000 bit48_end=1
+RESULT d_fork_child 19/160 bit48_end=0
+RESULT d2_fork_child_new_thread 19/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=plat15 round=2
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1379) 549808000/549808000 bit48_end=1
+RESULT d_fork_child 14/160 bit48_end=0
+RESULT d2_fork_child_new_thread 14/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=plat15 round=3
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1679) 627168000/627168000 bit48_end=1
+RESULT d_fork_child 12/160 bit48_end=0
+RESULT d2_fork_child_new_thread 10/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=plat15 round=4
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1504) 572926000/572926000 bit48_end=1
+RESULT d_fork_child 17/160 bit48_end=0
+RESULT d2_fork_child_new_thread 12/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=plat15 round=5
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1742) 631544000/631544000 bit48_end=1
+RESULT d_fork_child 11/160 bit48_end=0
+RESULT d2_fork_child_new_thread 15/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=plat15 round=6
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1523) 548870000/548870000 bit48_end=1
+RESULT d_fork_child 15/160 bit48_end=0
+RESULT d2_fork_child_new_thread 16/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=plat15 round=7
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1847) 689504000/689504000 bit48_end=1
+RESULT d_fork_child 17/160 bit48_end=0
+RESULT d2_fork_child_new_thread 18/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=plat15 round=8
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1877) 717568000/717568000 bit48_end=1
+RESULT d_fork_child 16/160 bit48_end=0
+RESULT d2_fork_child_new_thread 19/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs12 round=1
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1756) 647098000/647098000 bit48_end=1
+RESULT d_fork_child 14/160 bit48_end=0
+RESULT d2_fork_child_new_thread 15/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs12 round=2
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1558) 578978000/578978000 bit48_end=1
+RESULT d_fork_child 17/160 bit48_end=0
+RESULT d2_fork_child_new_thread 15/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs12 round=3
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1571) 548954000/548954000 bit48_end=1
+RESULT d_fork_child 20/160 bit48_end=0
+RESULT d2_fork_child_new_thread 19/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs12 round=4
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1468) 572292000/572292000 bit48_end=1
+RESULT d_fork_child 15/160 bit48_end=0
+RESULT d2_fork_child_new_thread 18/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs12 round=5
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1777) 712492000/712492000 bit48_end=1
+RESULT d_fork_child 18/160 bit48_end=0
+RESULT d2_fork_child_new_thread 17/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs12 round=6
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1908) 838786000/838786000 bit48_end=1
+RESULT d_fork_child 16/160 bit48_end=0
+RESULT d2_fork_child_new_thread 16/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs12 round=7
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1991) 933850000/933850000 bit48_end=1
+RESULT d_fork_child 20/160 bit48_end=0
+RESULT d2_fork_child_new_thread 18/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs12 round=8
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1320) 471718000/471718000 bit48_end=1
+RESULT d_fork_child 14/160 bit48_end=0
+RESULT d2_fork_child_new_thread 12/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs15 round=1
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1955) 880054000/880054000 bit48_end=1
+RESULT d_fork_child 17/160 bit48_end=0
+RESULT d2_fork_child_new_thread 16/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs15 round=2
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1868) 854450000/854450000 bit48_end=1
+RESULT d_fork_child 18/160 bit48_end=0
+RESULT d2_fork_child_new_thread 17/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs15 round=3
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1968) 859438000/859438000 bit48_end=1
+RESULT d_fork_child 20/160 bit48_end=0
+RESULT d2_fork_child_new_thread 18/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs15 round=4
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1840) 756406000/756406000 bit48_end=1
+RESULT d_fork_child 16/160 bit48_end=0
+RESULT d2_fork_child_new_thread 12/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs15 round=5
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1635) 664348000/664348000 bit48_end=1
+RESULT d_fork_child 13/160 bit48_end=0
+RESULT d2_fork_child_new_thread 12/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs15 round=6
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1321) 484264000/484264000 bit48_end=1
+RESULT d_fork_child 15/160 bit48_end=0
+RESULT d2_fork_child_new_thread 15/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs15 round=7
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1789) 762160000/762160000 bit48_end=1
+RESULT d_fork_child 20/160 bit48_end=0
+RESULT d2_fork_child_new_thread 19/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs15 round=8
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1869) 793672000/793672000 bit48_end=1
+RESULT d_fork_child 10/160 bit48_end=0
+RESULT d2_fork_child_new_thread 11/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs12_nox18 round=1
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1267) 420632000/420632000 bit48_end=1
+RESULT d_fork_child 14/160 bit48_end=0
+RESULT d2_fork_child_new_thread 16/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs12_nox18 round=2
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1279) 437526000/437526000 bit48_end=1
+RESULT d_fork_child 16/160 bit48_end=0
+RESULT d2_fork_child_new_thread 14/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs12_nox18 round=3
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1562) 526822000/526822000 bit48_end=1
+RESULT d_fork_child 17/160 bit48_end=0
+RESULT d2_fork_child_new_thread 15/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs12_nox18 round=4
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1772) 723128000/723128000 bit48_end=1
+RESULT d_fork_child 11/160 bit48_end=0
+RESULT d2_fork_child_new_thread 11/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs12_nox18 round=5
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1031) 340006000/340006000 bit48_end=1
+RESULT d_fork_child 13/160 bit48_end=0
+RESULT d2_fork_child_new_thread 12/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs12_nox18 round=6
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1239) 433860000/433860000 bit48_end=1
+RESULT d_fork_child 18/160 bit48_end=0
+RESULT d2_fork_child_new_thread 17/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs12_nox18 round=7
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1069) 337960000/337960000 bit48_end=1
+RESULT d_fork_child 15/160 bit48_end=0
+RESULT d2_fork_child_new_thread 16/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs12_nox18 round=8
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1198) 385580000/385580000 bit48_end=1
+RESULT d_fork_child 11/160 bit48_end=0
+RESULT d2_fork_child_new_thread 16/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs12_plain round=1
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1046) 330096000/330096000 bit48_end=1
+RESULT d_fork_child 19/160 bit48_end=0
+RESULT d2_fork_child_new_thread 14/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs12_plain round=2
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=688) 198318000/198318000 bit48_end=1
+RESULT d_fork_child 16/160 bit48_end=0
+RESULT d2_fork_child_new_thread 15/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs12_plain round=3
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=970) 359004000/359004000 bit48_end=1
+RESULT d_fork_child 18/160 bit48_end=0
+RESULT d2_fork_child_new_thread 14/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs12_plain round=4
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=884) 273284000/273284000 bit48_end=1
+RESULT d_fork_child 13/160 bit48_end=0
+RESULT d2_fork_child_new_thread 13/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs12_plain round=5
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=432) 105408000/105408000 bit48_end=1
+RESULT d_fork_child 9/160 bit48_end=0
+RESULT d2_fork_child_new_thread 17/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs12_plain round=6
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1465) 553842000/553842000 bit48_end=1
+RESULT d_fork_child 13/160 bit48_end=0
+RESULT d2_fork_child_new_thread 17/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs12_plain round=7
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1792) 742406000/742406000 bit48_end=1
+RESULT d_fork_child 15/160 bit48_end=0
+RESULT d2_fork_child_new_thread 19/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+--- variant=rs12_plain round=8
+INFO have_api=0 bit48_start=0 mode=short
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT a_main_thread 160/160 bit48_end=0
+RESULT b_threads20 3200/3200 bit48_end=0
+RESULT c1_sigusr1_raise 200/200 bit48_end=1
+RESULT c2_timer_signal_spin(alrm_hits=1507) 509534000/509534000 bit48_end=1
+RESULT d_fork_child 15/160 bit48_end=0
+RESULT d2_fork_child_new_thread 14/160 bit48_end=0
+INFO have_api=0 bit48_start=0 mode=reexec_forked
+RESULT d3_fork_then_exec_symlink 160/160 bit48_end=0
+INFO fork+exec child exit=0 signaled=0
+INFO have_api=0 bit48_start=0 mode=reexec
+RESULT e_exec_via_symlink 160/160 bit48_end=0
+EXIT=0
+##### SOAK
+--- soak variant=plat15
+INFO have_api=0 bit48_start=0 mode=soak
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT f_soak60s_20threads 4558446976/4558446976 bit48_end=1
+EXIT=0
+--- soak variant=rs12
+INFO have_api=0 bit48_start=0 mode=soak
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT f_soak60s_20threads 4869446608/4869446608 bit48_end=1
+EXIT=0
+--- soak variant=rs15
+INFO have_api=0 bit48_start=0 mode=soak
+INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+RESULT f_soak60s_20threads 5492022064/5492022064 bit48_end=1
+EXIT=0
+##### AMFI LOG
+##### FOLLOW-UP
+build: clang -O1 -arch arm64 -Wno-deprecated-declarations -o raw2_ctl26 probe2.c; vtool -set-build-version macos 12.0 12.0 -replace -output raw2_rs12 raw2_ctl26; codesign --force --options runtime --sign - --entitlements ent-full.plist p2_<v>
+p2_ctl26     minos 15.0
+p2_ctl26       sdk 26.1
+p2_rs12     minos 12.0
+p2_rs12       sdk 12.0
+--- variant=ctl26 round=1
+RESULT k0a_rawfork_child_x18_at_svc_return 0/100
+RESULT k0b_rawfork_child_after_1_syscall 0/100
+RESULT k0c_rawfork_child_after_1000_syscalls 0/100
+RESULT k1a_libcfork_child_first_read 0/100
+RESULT k1b_libcfork_child_after_1_syscall 0/100
+RESULT k6a_atfork_child_handler_saw_parent_x18 0/100
+RESULT k6b_after_atfork_handler 0/100
+RESULT k5a_reset_then_0_syscalls 50/50
+RESULT k5b_reset_then_1_syscall 0/50
+RESULT k5c_reset_then_10_syscalls 0/50
+RESULT k5d_reset_then_100_syscalls 0/50
+RESULT k5e_reset_then_1000_syscalls 0/50
+RESULT k5f_reset_then_5ms_pure_spin 4/20
+RESULT k2a_vfork_child_c_code 0/160
+RESULT k2b_vfork_parent_x18_after 0/8
+RESULT k2c_vfork_exec_image 28/160
+RESULT k2c_vfork_exec_image 32/160
+RESULT k2c_vfork_exec_image 33/160
+RESULT k2c_vfork_exec_image 34/160
+RESULT k2c_vfork_exec_image 33/160
+RESULT k2c_vfork_exec_image 26/160
+RESULT k2c_vfork_exec_image 26/160
+RESULT k2c_vfork_exec_image 33/160
+RESULT k3_posix_spawn_image 28/160
+RESULT k3_posix_spawn_image 30/160
+RESULT k3_posix_spawn_image 31/160
+RESULT k3_posix_spawn_image 26/160
+RESULT k3_posix_spawn_image 25/160
+RESULT k3_posix_spawn_image 35/160
+RESULT k3_posix_spawn_image 34/160
+RESULT k3_posix_spawn_image 35/160
+RESULT k4_fork_exec_image 27/160
+RESULT k4_fork_exec_image 33/160
+RESULT k4_fork_exec_image 32/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 35/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 35/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 26/160
+RESULT k4_fork_exec_image 33/160
+RESULT k4_fork_exec_image 31/160
+RESULT k4_fork_exec_image 31/160
+RESULT k4_fork_exec_image 35/160
+RESULT k4_fork_exec_image 31/160
+RESULT k4_fork_exec_image 35/160
+RESULT k4_fork_exec_image 34/160
+RESULT k4_fork_exec_image 34/160
+RESULT k4_fork_exec_image 28/160
+RESULT k4_fork_exec_image 35/160
+RESULT k4_fork_exec_image 31/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 35/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 34/160
+RESULT k4_fork_exec_image 34/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 33/160
+RESULT k4_fork_exec_image 35/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 35/160
+RESULT k4_fork_exec_image 34/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 35/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4a_fork_exec_prewindow_first_read 0/50
+RESULT k4b_fork_exec_prewindow_after_1_syscall 0/50
+INFO k4 window (first read -> just before execv) ns: min=1125 avg=1789 max=2833
+EXIT=0
+--- variant=ctl26 round=2
+RESULT k0a_rawfork_child_x18_at_svc_return 0/100
+RESULT k0b_rawfork_child_after_1_syscall 0/100
+RESULT k0c_rawfork_child_after_1000_syscalls 0/100
+RESULT k1a_libcfork_child_first_read 0/100
+RESULT k1b_libcfork_child_after_1_syscall 0/100
+RESULT k6a_atfork_child_handler_saw_parent_x18 0/100
+RESULT k6b_after_atfork_handler 0/100
+RESULT k5a_reset_then_0_syscalls 50/50
+RESULT k5b_reset_then_1_syscall 0/50
+RESULT k5c_reset_then_10_syscalls 0/50
+RESULT k5d_reset_then_100_syscalls 0/50
+RESULT k5e_reset_then_1000_syscalls 0/50
+RESULT k5f_reset_then_5ms_pure_spin 3/20
+RESULT k2a_vfork_child_c_code 0/160
+RESULT k2b_vfork_parent_x18_after 0/8
+RESULT k2c_vfork_exec_image 39/160
+RESULT k2c_vfork_exec_image 34/160
+RESULT k2c_vfork_exec_image 38/160
+RESULT k2c_vfork_exec_image 37/160
+RESULT k2c_vfork_exec_image 32/160
+RESULT k2c_vfork_exec_image 38/160
+RESULT k2c_vfork_exec_image 35/160
+RESULT k2c_vfork_exec_image 38/160
+RESULT k3_posix_spawn_image 37/160
+RESULT k3_posix_spawn_image 37/160
+RESULT k3_posix_spawn_image 40/160
+RESULT k3_posix_spawn_image 35/160
+RESULT k3_posix_spawn_image 37/160
+RESULT k3_posix_spawn_image 37/160
+RESULT k3_posix_spawn_image 32/160
+RESULT k3_posix_spawn_image 32/160
+RESULT k4_fork_exec_image 27/160
+RESULT k4_fork_exec_image 29/160
+RESULT k4_fork_exec_image 32/160
+RESULT k4_fork_exec_image 23/160
+RESULT k4_fork_exec_image 24/160
+RESULT k4_fork_exec_image 25/160
+RESULT k4_fork_exec_image 34/160
+RESULT k4_fork_exec_image 29/160
+RESULT k4_fork_exec_image 26/160
+RESULT k4_fork_exec_image 29/160
+RESULT k4_fork_exec_image 35/160
+RESULT k4_fork_exec_image 34/160
+RESULT k4_fork_exec_image 30/160
+RESULT k4_fork_exec_image 33/160
+RESULT k4_fork_exec_image 29/160
+RESULT k4_fork_exec_image 34/160
+RESULT k4_fork_exec_image 33/160
+RESULT k4_fork_exec_image 35/160
+RESULT k4_fork_exec_image 31/160
+RESULT k4_fork_exec_image 34/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 27/160
+RESULT k4_fork_exec_image 25/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 33/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 30/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4a_fork_exec_prewindow_first_read 0/50
+RESULT k4b_fork_exec_prewindow_after_1_syscall 0/50
+INFO k4 window (first read -> just before execv) ns: min=1166 avg=1628 max=3000
+EXIT=0
+--- variant=ctl26 round=3
+RESULT k0a_rawfork_child_x18_at_svc_return 0/100
+RESULT k0b_rawfork_child_after_1_syscall 0/100
+RESULT k0c_rawfork_child_after_1000_syscalls 0/100
+RESULT k1a_libcfork_child_first_read 0/100
+RESULT k1b_libcfork_child_after_1_syscall 0/100
+RESULT k6a_atfork_child_handler_saw_parent_x18 0/100
+RESULT k6b_after_atfork_handler 0/100
+RESULT k5a_reset_then_0_syscalls 50/50
+RESULT k5b_reset_then_1_syscall 0/50
+RESULT k5c_reset_then_10_syscalls 0/50
+RESULT k5d_reset_then_100_syscalls 0/50
+RESULT k5e_reset_then_1000_syscalls 0/50
+RESULT k5f_reset_then_5ms_pure_spin 2/20
+RESULT k2a_vfork_child_c_code 0/160
+RESULT k2b_vfork_parent_x18_after 0/8
+RESULT k2c_vfork_exec_image 39/160
+RESULT k2c_vfork_exec_image 39/160
+RESULT k2c_vfork_exec_image 39/160
+RESULT k2c_vfork_exec_image 40/160
+RESULT k2c_vfork_exec_image 36/160
+RESULT k2c_vfork_exec_image 39/160
+RESULT k2c_vfork_exec_image 40/160
+RESULT k2c_vfork_exec_image 40/160
+RESULT k3_posix_spawn_image 40/160
+RESULT k3_posix_spawn_image 38/160
+RESULT k3_posix_spawn_image 39/160
+RESULT k3_posix_spawn_image 38/160
+RESULT k3_posix_spawn_image 37/160
+RESULT k3_posix_spawn_image 38/160
+RESULT k3_posix_spawn_image 38/160
+RESULT k3_posix_spawn_image 35/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 35/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 35/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 35/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 34/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 32/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 35/160
+RESULT k4_fork_exec_image 33/160
+RESULT k4_fork_exec_image 30/160
+RESULT k4_fork_exec_image 29/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 30/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 35/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 32/160
+RESULT k4_fork_exec_image 30/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 34/160
+RESULT k4a_fork_exec_prewindow_first_read 0/50
+RESULT k4b_fork_exec_prewindow_after_1_syscall 0/50
+INFO k4 window (first read -> just before execv) ns: min=1166 avg=1645 max=3041
+EXIT=0
+--- variant=ctl26 round=4
+RESULT k0a_rawfork_child_x18_at_svc_return 0/100
+RESULT k0b_rawfork_child_after_1_syscall 0/100
+RESULT k0c_rawfork_child_after_1000_syscalls 0/100
+RESULT k1a_libcfork_child_first_read 0/100
+RESULT k1b_libcfork_child_after_1_syscall 0/100
+RESULT k6a_atfork_child_handler_saw_parent_x18 0/100
+RESULT k6b_after_atfork_handler 0/100
+RESULT k5a_reset_then_0_syscalls 50/50
+RESULT k5b_reset_then_1_syscall 0/50
+RESULT k5c_reset_then_10_syscalls 0/50
+RESULT k5d_reset_then_100_syscalls 0/50
+RESULT k5e_reset_then_1000_syscalls 0/50
+RESULT k5f_reset_then_5ms_pure_spin 3/20
+RESULT k2a_vfork_child_c_code 0/160
+RESULT k2b_vfork_parent_x18_after 0/8
+RESULT k2c_vfork_exec_image 36/160
+RESULT k2c_vfork_exec_image 33/160
+RESULT k2c_vfork_exec_image 36/160
+RESULT k2c_vfork_exec_image 34/160
+RESULT k2c_vfork_exec_image 38/160
+RESULT k2c_vfork_exec_image 39/160
+RESULT k2c_vfork_exec_image 35/160
+RESULT k2c_vfork_exec_image 38/160
+RESULT k3_posix_spawn_image 32/160
+RESULT k3_posix_spawn_image 37/160
+RESULT k3_posix_spawn_image 40/160
+RESULT k3_posix_spawn_image 40/160
+RESULT k3_posix_spawn_image 39/160
+RESULT k3_posix_spawn_image 31/160
+RESULT k3_posix_spawn_image 28/160
+RESULT k3_posix_spawn_image 36/160
+RESULT k4_fork_exec_image 34/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 35/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 32/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 35/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 34/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 34/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 35/160
+RESULT k4_fork_exec_image 32/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 32/160
+RESULT k4_fork_exec_image 34/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4a_fork_exec_prewindow_first_read 0/50
+RESULT k4b_fork_exec_prewindow_after_1_syscall 0/50
+INFO k4 window (first read -> just before execv) ns: min=1209 avg=1617 max=2041
+EXIT=0
+--- variant=ctl26 round=5
+RESULT k0a_rawfork_child_x18_at_svc_return 0/100
+RESULT k0b_rawfork_child_after_1_syscall 0/100
+RESULT k0c_rawfork_child_after_1000_syscalls 0/100
+RESULT k1a_libcfork_child_first_read 0/100
+RESULT k1b_libcfork_child_after_1_syscall 0/100
+RESULT k6a_atfork_child_handler_saw_parent_x18 0/100
+RESULT k6b_after_atfork_handler 0/100
+RESULT k5a_reset_then_0_syscalls 50/50
+RESULT k5b_reset_then_1_syscall 0/50
+RESULT k5c_reset_then_10_syscalls 0/50
+RESULT k5d_reset_then_100_syscalls 0/50
+RESULT k5e_reset_then_1000_syscalls 0/50
+RESULT k5f_reset_then_5ms_pure_spin 6/20
+RESULT k2a_vfork_child_c_code 0/160
+RESULT k2b_vfork_parent_x18_after 0/8
+RESULT k2c_vfork_exec_image 35/160
+RESULT k2c_vfork_exec_image 39/160
+RESULT k2c_vfork_exec_image 35/160
+RESULT k2c_vfork_exec_image 39/160
+RESULT k2c_vfork_exec_image 39/160
+RESULT k2c_vfork_exec_image 38/160
+RESULT k2c_vfork_exec_image 37/160
+RESULT k2c_vfork_exec_image 37/160
+RESULT k3_posix_spawn_image 38/160
+RESULT k3_posix_spawn_image 40/160
+RESULT k3_posix_spawn_image 36/160
+RESULT k3_posix_spawn_image 38/160
+RESULT k3_posix_spawn_image 37/160
+RESULT k3_posix_spawn_image 38/160
+RESULT k3_posix_spawn_image 35/160
+RESULT k3_posix_spawn_image 35/160
+RESULT k4_fork_exec_image 30/160
+RESULT k4_fork_exec_image 27/160
+RESULT k4_fork_exec_image 33/160
+RESULT k4_fork_exec_image 32/160
+RESULT k4_fork_exec_image 34/160
+RESULT k4_fork_exec_image 33/160
+RESULT k4_fork_exec_image 33/160
+RESULT k4_fork_exec_image 32/160
+RESULT k4_fork_exec_image 34/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 32/160
+RESULT k4_fork_exec_image 31/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 34/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 35/160
+RESULT k4_fork_exec_image 35/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 35/160
+RESULT k4_fork_exec_image 33/160
+RESULT k4_fork_exec_image 34/160
+RESULT k4_fork_exec_image 33/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 33/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4a_fork_exec_prewindow_first_read 0/50
+RESULT k4b_fork_exec_prewindow_after_1_syscall 0/50
+INFO k4 window (first read -> just before execv) ns: min=1167 avg=1709 max=2875
+EXIT=0
+--- variant=ctl26 round=6
+RESULT k0a_rawfork_child_x18_at_svc_return 0/100
+RESULT k0b_rawfork_child_after_1_syscall 0/100
+RESULT k0c_rawfork_child_after_1000_syscalls 0/100
+RESULT k1a_libcfork_child_first_read 0/100
+RESULT k1b_libcfork_child_after_1_syscall 0/100
+RESULT k6a_atfork_child_handler_saw_parent_x18 0/100
+RESULT k6b_after_atfork_handler 0/100
+RESULT k5a_reset_then_0_syscalls 50/50
+RESULT k5b_reset_then_1_syscall 0/50
+RESULT k5c_reset_then_10_syscalls 0/50
+RESULT k5d_reset_then_100_syscalls 0/50
+RESULT k5e_reset_then_1000_syscalls 0/50
+RESULT k5f_reset_then_5ms_pure_spin 3/20
+RESULT k2a_vfork_child_c_code 0/160
+RESULT k2b_vfork_parent_x18_after 0/8
+RESULT k2c_vfork_exec_image 38/160
+RESULT k2c_vfork_exec_image 36/160
+RESULT k2c_vfork_exec_image 39/160
+RESULT k2c_vfork_exec_image 39/160
+RESULT k2c_vfork_exec_image 39/160
+RESULT k2c_vfork_exec_image 38/160
+RESULT k2c_vfork_exec_image 38/160
+RESULT k2c_vfork_exec_image 38/160
+RESULT k3_posix_spawn_image 39/160
+RESULT k3_posix_spawn_image 40/160
+RESULT k3_posix_spawn_image 34/160
+RESULT k3_posix_spawn_image 40/160
+RESULT k3_posix_spawn_image 37/160
+RESULT k3_posix_spawn_image 39/160
+RESULT k3_posix_spawn_image 40/160
+RESULT k3_posix_spawn_image 40/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 35/160
+RESULT k4_fork_exec_image 29/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4a_fork_exec_prewindow_first_read 0/50
+RESULT k4b_fork_exec_prewindow_after_1_syscall 0/50
+INFO k4 window (first read -> just before execv) ns: min=1167 avg=1557 max=1959
+EXIT=0
+--- variant=ctl26 round=7
+RESULT k0a_rawfork_child_x18_at_svc_return 0/100
+RESULT k0b_rawfork_child_after_1_syscall 0/100
+RESULT k0c_rawfork_child_after_1000_syscalls 0/100
+RESULT k1a_libcfork_child_first_read 0/100
+RESULT k1b_libcfork_child_after_1_syscall 0/100
+RESULT k6a_atfork_child_handler_saw_parent_x18 0/100
+RESULT k6b_after_atfork_handler 0/100
+RESULT k5a_reset_then_0_syscalls 50/50
+RESULT k5b_reset_then_1_syscall 0/50
+RESULT k5c_reset_then_10_syscalls 0/50
+RESULT k5d_reset_then_100_syscalls 0/50
+RESULT k5e_reset_then_1000_syscalls 0/50
+RESULT k5f_reset_then_5ms_pure_spin 3/20
+RESULT k2a_vfork_child_c_code 0/160
+RESULT k2b_vfork_parent_x18_after 0/8
+RESULT k2c_vfork_exec_image 40/160
+RESULT k2c_vfork_exec_image 40/160
+RESULT k2c_vfork_exec_image 39/160
+RESULT k2c_vfork_exec_image 36/160
+RESULT k2c_vfork_exec_image 35/160
+RESULT k2c_vfork_exec_image 38/160
+RESULT k2c_vfork_exec_image 33/160
+RESULT k2c_vfork_exec_image 33/160
+RESULT k3_posix_spawn_image 34/160
+RESULT k3_posix_spawn_image 31/160
+RESULT k3_posix_spawn_image 33/160
+RESULT k3_posix_spawn_image 34/160
+RESULT k3_posix_spawn_image 36/160
+RESULT k3_posix_spawn_image 34/160
+RESULT k3_posix_spawn_image 39/160
+RESULT k3_posix_spawn_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4a_fork_exec_prewindow_first_read 0/50
+RESULT k4b_fork_exec_prewindow_after_1_syscall 0/50
+INFO k4 window (first read -> just before execv) ns: min=1083 avg=1443 max=2333
+EXIT=0
+--- variant=ctl26 round=8
+RESULT k0a_rawfork_child_x18_at_svc_return 0/100
+RESULT k0b_rawfork_child_after_1_syscall 0/100
+RESULT k0c_rawfork_child_after_1000_syscalls 0/100
+RESULT k1a_libcfork_child_first_read 0/100
+RESULT k1b_libcfork_child_after_1_syscall 0/100
+RESULT k6a_atfork_child_handler_saw_parent_x18 0/100
+RESULT k6b_after_atfork_handler 0/100
+RESULT k5a_reset_then_0_syscalls 50/50
+RESULT k5b_reset_then_1_syscall 0/50
+RESULT k5c_reset_then_10_syscalls 0/50
+RESULT k5d_reset_then_100_syscalls 0/50
+RESULT k5e_reset_then_1000_syscalls 0/50
+RESULT k5f_reset_then_5ms_pure_spin 4/20
+RESULT k2a_vfork_child_c_code 0/160
+RESULT k2b_vfork_parent_x18_after 0/8
+RESULT k2c_vfork_exec_image 32/160
+RESULT k2c_vfork_exec_image 39/160
+RESULT k2c_vfork_exec_image 40/160
+RESULT k2c_vfork_exec_image 40/160
+RESULT k2c_vfork_exec_image 39/160
+RESULT k2c_vfork_exec_image 40/160
+RESULT k2c_vfork_exec_image 40/160
+RESULT k2c_vfork_exec_image 40/160
+RESULT k3_posix_spawn_image 39/160
+RESULT k3_posix_spawn_image 38/160
+RESULT k3_posix_spawn_image 39/160
+RESULT k3_posix_spawn_image 36/160
+RESULT k3_posix_spawn_image 39/160
+RESULT k3_posix_spawn_image 39/160
+RESULT k3_posix_spawn_image 38/160
+RESULT k3_posix_spawn_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 36/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 37/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 35/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 35/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 38/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4_fork_exec_image 40/160
+RESULT k4_fork_exec_image 39/160
+RESULT k4a_fork_exec_prewindow_first_read 0/50
+RESULT k4b_fork_exec_prewindow_after_1_syscall 0/50
+INFO k4 window (first read -> just before execv) ns: min=1333 avg=1624 max=2709
+EXIT=0
+--- variant=rs12 round=1
+RESULT k0a_rawfork_child_x18_at_svc_return 0/100
+RESULT k0b_rawfork_child_after_1_syscall 0/100
+RESULT k0c_rawfork_child_after_1000_syscalls 0/100
+RESULT k1a_libcfork_child_first_read 0/100
+RESULT k1b_libcfork_child_after_1_syscall 0/100
+RESULT k6a_atfork_child_handler_saw_parent_x18 0/100
+RESULT k6b_after_atfork_handler 0/100
+RESULT k5a_reset_then_0_syscalls 50/50
+RESULT k5b_reset_then_1_syscall 0/50
+RESULT k5c_reset_then_10_syscalls 0/50
+RESULT k5d_reset_then_100_syscalls 0/50
+RESULT k5e_reset_then_1000_syscalls 0/50
+RESULT k5f_reset_then_5ms_pure_spin 6/20
+RESULT k2a_vfork_child_c_code 0/160
+RESULT k2b_vfork_parent_x18_after 8/8
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4a_fork_exec_prewindow_first_read 0/50
+RESULT k4b_fork_exec_prewindow_after_1_syscall 0/50
+INFO k4 window (first read -> just before execv) ns: min=1250 avg=1568 max=2042
+EXIT=0
+--- variant=rs12 round=2
+RESULT k0a_rawfork_child_x18_at_svc_return 0/100
+RESULT k0b_rawfork_child_after_1_syscall 0/100
+RESULT k0c_rawfork_child_after_1000_syscalls 0/100
+RESULT k1a_libcfork_child_first_read 0/100
+RESULT k1b_libcfork_child_after_1_syscall 0/100
+RESULT k6a_atfork_child_handler_saw_parent_x18 0/100
+RESULT k6b_after_atfork_handler 0/100
+RESULT k5a_reset_then_0_syscalls 50/50
+RESULT k5b_reset_then_1_syscall 0/50
+RESULT k5c_reset_then_10_syscalls 0/50
+RESULT k5d_reset_then_100_syscalls 0/50
+RESULT k5e_reset_then_1000_syscalls 0/50
+RESULT k5f_reset_then_5ms_pure_spin 3/20
+RESULT k2a_vfork_child_c_code 0/160
+RESULT k2b_vfork_parent_x18_after 8/8
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4a_fork_exec_prewindow_first_read 0/50
+RESULT k4b_fork_exec_prewindow_after_1_syscall 0/50
+INFO k4 window (first read -> just before execv) ns: min=1125 avg=1550 max=2000
+EXIT=0
+--- variant=rs12 round=3
+RESULT k0a_rawfork_child_x18_at_svc_return 0/100
+RESULT k0b_rawfork_child_after_1_syscall 0/100
+RESULT k0c_rawfork_child_after_1000_syscalls 0/100
+RESULT k1a_libcfork_child_first_read 0/100
+RESULT k1b_libcfork_child_after_1_syscall 0/100
+RESULT k6a_atfork_child_handler_saw_parent_x18 0/100
+RESULT k6b_after_atfork_handler 0/100
+RESULT k5a_reset_then_0_syscalls 50/50
+RESULT k5b_reset_then_1_syscall 0/50
+RESULT k5c_reset_then_10_syscalls 0/50
+RESULT k5d_reset_then_100_syscalls 0/50
+RESULT k5e_reset_then_1000_syscalls 0/50
+RESULT k5f_reset_then_5ms_pure_spin 8/20
+RESULT k2a_vfork_child_c_code 0/160
+RESULT k2b_vfork_parent_x18_after 8/8
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4a_fork_exec_prewindow_first_read 0/50
+RESULT k4b_fork_exec_prewindow_after_1_syscall 0/50
+INFO k4 window (first read -> just before execv) ns: min=1250 avg=1634 max=2542
+EXIT=0
+--- variant=rs12 round=4
+RESULT k0a_rawfork_child_x18_at_svc_return 0/100
+RESULT k0b_rawfork_child_after_1_syscall 0/100
+RESULT k0c_rawfork_child_after_1000_syscalls 0/100
+RESULT k1a_libcfork_child_first_read 0/100
+RESULT k1b_libcfork_child_after_1_syscall 0/100
+RESULT k6a_atfork_child_handler_saw_parent_x18 0/100
+RESULT k6b_after_atfork_handler 0/100
+RESULT k5a_reset_then_0_syscalls 50/50
+RESULT k5b_reset_then_1_syscall 0/50
+RESULT k5c_reset_then_10_syscalls 0/50
+RESULT k5d_reset_then_100_syscalls 0/50
+RESULT k5e_reset_then_1000_syscalls 0/50
+RESULT k5f_reset_then_5ms_pure_spin 2/20
+RESULT k2a_vfork_child_c_code 0/160
+RESULT k2b_vfork_parent_x18_after 8/8
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4a_fork_exec_prewindow_first_read 0/50
+RESULT k4b_fork_exec_prewindow_after_1_syscall 0/50
+INFO k4 window (first read -> just before execv) ns: min=1250 avg=1664 max=2875
+EXIT=0
+--- variant=rs12 round=5
+RESULT k0a_rawfork_child_x18_at_svc_return 0/100
+RESULT k0b_rawfork_child_after_1_syscall 0/100
+RESULT k0c_rawfork_child_after_1000_syscalls 0/100
+RESULT k1a_libcfork_child_first_read 0/100
+RESULT k1b_libcfork_child_after_1_syscall 0/100
+RESULT k6a_atfork_child_handler_saw_parent_x18 0/100
+RESULT k6b_after_atfork_handler 0/100
+RESULT k5a_reset_then_0_syscalls 50/50
+RESULT k5b_reset_then_1_syscall 0/50
+RESULT k5c_reset_then_10_syscalls 0/50
+RESULT k5d_reset_then_100_syscalls 0/50
+RESULT k5e_reset_then_1000_syscalls 0/50
+RESULT k5f_reset_then_5ms_pure_spin 4/20
+RESULT k2a_vfork_child_c_code 0/160
+RESULT k2b_vfork_parent_x18_after 8/8
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4a_fork_exec_prewindow_first_read 0/50
+RESULT k4b_fork_exec_prewindow_after_1_syscall 0/50
+INFO k4 window (first read -> just before execv) ns: min=1250 avg=1627 max=2958
+EXIT=0
+--- variant=rs12 round=6
+RESULT k0a_rawfork_child_x18_at_svc_return 0/100
+RESULT k0b_rawfork_child_after_1_syscall 0/100
+RESULT k0c_rawfork_child_after_1000_syscalls 0/100
+RESULT k1a_libcfork_child_first_read 0/100
+RESULT k1b_libcfork_child_after_1_syscall 0/100
+RESULT k6a_atfork_child_handler_saw_parent_x18 0/100
+RESULT k6b_after_atfork_handler 0/100
+RESULT k5a_reset_then_0_syscalls 50/50
+RESULT k5b_reset_then_1_syscall 0/50
+RESULT k5c_reset_then_10_syscalls 0/50
+RESULT k5d_reset_then_100_syscalls 0/50
+RESULT k5e_reset_then_1000_syscalls 0/50
+RESULT k5f_reset_then_5ms_pure_spin 8/20
+RESULT k2a_vfork_child_c_code 0/160
+RESULT k2b_vfork_parent_x18_after 8/8
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4a_fork_exec_prewindow_first_read 0/50
+RESULT k4b_fork_exec_prewindow_after_1_syscall 0/50
+INFO k4 window (first read -> just before execv) ns: min=1167 avg=1656 max=2000
+EXIT=0
+--- variant=rs12 round=7
+RESULT k0a_rawfork_child_x18_at_svc_return 0/100
+RESULT k0b_rawfork_child_after_1_syscall 0/100
+RESULT k0c_rawfork_child_after_1000_syscalls 0/100
+RESULT k1a_libcfork_child_first_read 0/100
+RESULT k1b_libcfork_child_after_1_syscall 0/100
+RESULT k6a_atfork_child_handler_saw_parent_x18 0/100
+RESULT k6b_after_atfork_handler 0/100
+RESULT k5a_reset_then_0_syscalls 50/50
+RESULT k5b_reset_then_1_syscall 0/50
+RESULT k5c_reset_then_10_syscalls 0/50
+RESULT k5d_reset_then_100_syscalls 0/50
+RESULT k5e_reset_then_1000_syscalls 0/50
+RESULT k5f_reset_then_5ms_pure_spin 0/20
+RESULT k2a_vfork_child_c_code 0/160
+RESULT k2b_vfork_parent_x18_after 8/8
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4a_fork_exec_prewindow_first_read 0/50
+RESULT k4b_fork_exec_prewindow_after_1_syscall 0/50
+INFO k4 window (first read -> just before execv) ns: min=1125 avg=1666 max=2750
+EXIT=0
+--- variant=rs12 round=8
+RESULT k0a_rawfork_child_x18_at_svc_return 0/100
+RESULT k0b_rawfork_child_after_1_syscall 0/100
+RESULT k0c_rawfork_child_after_1000_syscalls 0/100
+RESULT k1a_libcfork_child_first_read 0/100
+RESULT k1b_libcfork_child_after_1_syscall 0/100
+RESULT k6a_atfork_child_handler_saw_parent_x18 0/100
+RESULT k6b_after_atfork_handler 0/100
+RESULT k5a_reset_then_0_syscalls 50/50
+RESULT k5b_reset_then_1_syscall 0/50
+RESULT k5c_reset_then_10_syscalls 0/50
+RESULT k5d_reset_then_100_syscalls 0/50
+RESULT k5e_reset_then_1000_syscalls 0/50
+RESULT k5f_reset_then_5ms_pure_spin 4/20
+RESULT k2a_vfork_child_c_code 0/160
+RESULT k2b_vfork_parent_x18_after 8/8
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k2c_vfork_exec_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k3_posix_spawn_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4_fork_exec_image 160/160
+RESULT k4a_fork_exec_prewindow_first_read 0/50
+RESULT k4b_fork_exec_prewindow_after_1_syscall 0/50
+INFO k4 window (first read -> just before execv) ns: min=1208 avg=1522 max=1875
+EXIT=0
+##### FOLLOW-UP: private entitlement experiment (kernel strings show com.apple.private.custom-x18-abi)
+  x16: 0x%016llx x17: 0x%016llx  x18: 0x%016llx  x19: 0x%016llx
+com.apple.private.custom-x18-abi
+1x18
+System Integrity Protection status: enabled.
+amfi: sysctl: unknown oid 'security.mac.amfi.amfi_allow_any_signature'
+probe_ctl26_priv: replacing existing signature
+Executable=/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_ctl26_priv
+[Dict]
+	[Key] com.apple.private.custom-x18-abi
+	[Value]
+		[Bool] true
+EXIT=137
+probe_ctl26_priv_nort: replacing existing signature
+EXIT_nort=137
+--- AMFI log for private-entitlement kill
