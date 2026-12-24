@@ -108,6 +108,15 @@ expect_rc 1 "watch-window: process gone before the window ends fails" "$SMOKE" -
 printf 'java: hs_err_pid123.log written\n' >"$T/wapp.log"
 expect_rc 1 "watch-window: hs_err text in the log fails" "$SMOKE" --watch-window "$T/wapp.log" "$T/wtree" 2 "$$"
 
+# hs_err files that predate an app's launch (HS_BASE) belong to an earlier app of the same HOME and must not count.
+: >"$T/wapp.log"
+: >"$T/wtree/home/Library/Logs/macapk/hs_err_pid88888.log"
+expect_rc 1 "watch-window: a new hs_err file fails" "$SMOKE" --watch-window "$T/wapp.log" "$T/wtree" 2 "$$"
+HS_BASE="|$T/wtree/home/Library/Logs/macapk/hs_err_pid88888.log|" expect_rc 0 "watch-window: an hs_err file from the baseline (earlier app) is ignored" "$SMOKE" --watch-window "$T/wapp.log" "$T/wtree" 2 "$$"
+rm -f "$T/wtree/home/Library/Logs/macapk/"*
+
+expect_rc 0 "--only / --trees / --require-paths are accepted" "$SMOKE" --apks "$T/good.json" --offline --verify-apks --only c --trees other --require-paths
+
 mkdir -p "$T/fhome/Library/Application Support/Droidmac"
 FP() { "$SMOKE" --live-fingerprint "$T/fhome"; }
 FP >"$T/fp1.txt"

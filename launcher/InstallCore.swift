@@ -242,10 +242,10 @@ public enum Paths {
             ?? URL(fileURLWithPath: NSHomeDirectory())
                 .appendingPathComponent("Library/Application Support")
         let directory = base.appendingPathComponent("Droidmac", isDirectory: true)
-#if DEBUG
-        FileHandle.standardError.write(
-            Data("[paths] component=launcher root=\(directory.standardizedFileURL.path)\n".utf8))
-#endif
+        if ProcessInfo.processInfo.environment["MACAPK_PATHS_DEBUG"] == "1" {
+            FileHandle.standardError.write(
+                Data("[paths] component=launcher root=\(directory.standardizedFileURL.path)\n".utf8))
+        }
         return directory
     }()
 

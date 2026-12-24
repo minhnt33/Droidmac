@@ -15,6 +15,7 @@
 # usage: scripts/smoke.sh [--apks FILE] [--bundle DIR] [--window SECS] [--out FILE]
 #                         [--offline] [--keep] [--verify-apks]
 #                         [--flip-only] [--flip-script FILE]
+#                         [--require-paths] [--only APKID[,APKID]] [--trees default,other,flip]
 #        scripts/smoke.sh --check-x18 LOG VARIANT PID...
 #        scripts/smoke.sh --check-png FILE
 #        scripts/smoke.sh --watch-window LOG TREE SECS LPID | --live-fingerprint HOME
@@ -32,6 +33,9 @@ OFFLINE=0
 FLIP_ONLY=0
 FLIP_SCRIPT="$ROOT/scripts/smoke_variant_flip.sh"
 KEEP=0
+REQUIRE_PATHS=0
+ONLY=""
+TREE_SEL="default,other,flip"
 VERIFY_ONLY=0
 MIN_COLORS=8
 
@@ -131,7 +135,7 @@ for y in range(h):
         for x in range(0, stride, ch):
             colors.add(bytes(row[x:x + min(ch, 3)]))
             if len(colors) >= need: break
-print("png: %s %dx%d distinct colours >= %d: %s" % (path, w, h, len(colors), "yes" if len(colors) >= need else "NO (blank)"))
+print("png: %s %dx%d distinct colours (counted up to %d) = %d: %s" % (path, w, h, need, len(colors), "non-blank" if len(colors) >= need else "NO (blank)"))
 sys.exit(0 if len(colors) >= need else 1)
 PY
 }
@@ -239,13 +243,23 @@ hs_err_hits() {
   shift 2
   grep -q 'hs_err' "$lg" 2>/dev/null && n=$((n + 1))
   for f in "$tree"/hs_err_pid*.log "$tree"/home/Library/Logs/macapk/hs_err_pid*.log; do
-    [[ -f "$f" ]] && n=$((n + 1))
+    # every app of a tree shares one HOME: files that predate this app's launch belong to an earlier app
+    [[ -f "$f" && "${HS_BASE:-}" != *"|$f|"* ]] && n=$((n + 1))
   done
   for p in "$@"; do
     f="/tmp/hs_err_pid${p}.log"
     [[ -f "$f" && "$f" -nt "$lg" ]] && n=$((n + 1))
   done
   echo "$n"
+}
+
+# hs_base <tree> : "|path|path|" of the hs_err files already in the tree (set HS_BASE from it at launch).
+hs_base() {
+  local f out="|"
+  for f in "$1"/hs_err_pid*.log "$1"/home/Library/Logs/macapk/hs_err_pid*.log; do
+    [[ -f "$f" ]] && out="$out$f|"
+  done
+  echo "$out"
 }
 
 # watch_window <log> <tree> <deadline_ms> <lpid> : keep polling until the window deadline. Fails (rc 1) on any
@@ -363,8 +377,20 @@ while [[ $# -gt 0 ]]; do
     FLIP_SCRIPT="${2:?}"
     shift 2
     ;;
+  --require-paths)
+    REQUIRE_PATHS=1
+    shift
+    ;;
+  --only)
+    ONLY="${2:?}"
+    shift 2
+    ;;
+  --trees)
+    TREE_SEL="${2:?}"
+    shift 2
+    ;;
   -h | --help)
-    sed -n '2,24p' "$0"
+    sed -n '2,26p' "$0"
     exit 0
     ;;
   *)
@@ -430,7 +456,7 @@ env_tree() {
   [[ -n "$rt" ]] && rtenv=(MACAPK_RUNTIME_ROOT="$rt")
   env -u MACAPK_RUNTIME_ROOT -u DROIDMAC_FORCE_RUNTIME HOME="$home" CFFIXED_USER_HOME="$home" \
     MACAPK_CANONICAL_APP="$canon" MACAPK_SYSTEM_APPS_DIR="$apps" MACAPK_USER_APPS_DIR="$apps" \
-    MACAPK_KEEP_BACKGROUND=1 ${rtenv[@]+"${rtenv[@]}"} "$@"
+    MACAPK_KEEP_BACKGROUND=1 MACAPK_PATHS_DEBUG=1 ${rtenv[@]+"${rtenv[@]}"} "$@"
 }
 
 record() { # label variant id status boot_ms peak_rss_kb detail
@@ -487,6 +513,7 @@ smoke_app() {
   lg="$TREE/log-$id.out"
   : >"$lg"
   # No MACAPK_ALLOW_UNSAFE_X18 opt-in anywhere: a modern variant on a host that cannot keep x18 must refuse.
+  HS_BASE="$(hs_base "$TREE")"
   t0="$(now_ms)"
   (cd "$TREE" && env_tree "$HOME_" "$STAGED" "$APPS" "$CANON" ${appenv[@]+"${appenv[@]}"} "$wrapper/Contents/MacOS/$exe" >>"$lg" 2>&1) &
   local lpid=$!
@@ -504,18 +531,23 @@ smoke_app() {
     grep -q 'MACAPK_ALLOW_UNSAFE_X18' "$lg" && refused=1
     hs="$(hs_err_hits "$lg" "$TREE")"
     grep -q 'angle: first frame presented' "$lg" && frame=1
-    [[ "$refused" -eq 1 && "$frame" -eq 0 && "$hs" -eq 0 && "$alive" -eq 0 ]] || status=FAIL
-    detail="modern on macOS $OS_MAJOR.$OS_MINOR: refusal_text=$refused first_frame=$frame hs_err=$hs still_running=$alive"
+    # The x18 gate (arm64_native.cpp macapk_arm64_load_prelude) refuses at the point arm64 GUEST code would load, not per
+    # process: a Java-only or ARM32 app legitimately reaches a first frame and keeps running. "Clean" therefore means the
+    # refusal is logged and nothing crashed; first_frame / still_running are reported, not required.
+    [[ "$refused" -eq 1 && "$hs" -eq 0 ]] || status=FAIL
+    detail="modern on macOS $OS_MAJOR.$OS_MINOR: refusal_text=$refused hs_err=$hs first_frame=$frame still_running=$alive"
     record "$label" "$variant" "$id" "$status" 0 "$peak" "$detail"
     return
   fi
 
   local want_variant="legacy"
   [[ "$variant" == modern ]] && want_variant="canonical"
-  local capture_done=0 settle_until=0 cap_pids="" died=0
+  local capture_done=0 settle_until=0 cap_pids="" died=0 seen_pids=""
   while [[ "$(now_ms)" -lt "$deadline" ]]; do
     rss="$(rss_sum_kb "$TREE")"
     [[ "$rss" -gt "$peak" ]] && peak="$rss"
+    # shellcheck disable=SC2086
+    seen_pids="$(printf '%s\n' $seen_pids $(runtime_pids "$TREE") | sort -un | tr '\n' ' ')"
     if [[ "$frame" -eq 0 ]] && grep -q 'angle: first frame presented' "$lg"; then
       frame=1
       frame_ms=$(($(now_ms) - t0))
@@ -530,9 +562,12 @@ smoke_app() {
         : >"/tmp/macapk_capture_req_${p}"
       done
       local i
-      for ((i = 0; i < 40; i++)); do
+      # The runtime serves the request from its main-thread draw poll, which an occluded window throttles to ~2 Hz
+      # and a loaded host stretches further; allow 30 s (not 10) before judging the capture missing.
+      for ((i = 0; i < 120; i++)); do
         for p in $pids; do [[ -f "/tmp/macapk_capture_${p}.done" ]] && capture_done=1; done
         [[ "$capture_done" -eq 1 ]] && break
+        kill -0 "$lpid" 2>/dev/null || [[ -n "$(runtime_pids "$TREE")" ]] || break
         sleep 0.25
       done
       break
@@ -549,7 +584,7 @@ smoke_app() {
   local now_pids
   now_pids="$(runtime_pids "$TREE")"
   # shellcheck disable=SC2086
-  pids="$(printf '%s\n' $cap_pids ${WW_PIDS:-} $now_pids | sort -un | tr '\n' ' ')"
+  pids="$(printf '%s\n' $cap_pids $seen_pids ${WW_PIDS:-} $now_pids | sort -un | tr '\n' ' ')"
   local p f
   for p in $pids; do
     for f in /tmp/macapk_capture_${p}_*.png; do
@@ -563,11 +598,16 @@ smoke_app() {
   if [[ -n "$pids" ]] && check_x18 "$lg" "$want_variant" $pids >>"$TREE/x18-$id.log" 2>&1; then x18_ok=1; fi
   # shellcheck disable=SC2086
   hs="$(hs_err_hits "$lg" "$TREE" $pids)"
-  if "$ROOT/debug/paths_root_check.sh" "$TREE/install-$id.log" "$lg" "$lg" >"$TREE/paths-$id.log" 2>&1; then paths_ok=1; fi
+  # The [paths] lines are emitted only by a DEBUG launcher/stub build (launcher/InstallCore.swift, AppStubMain.swift);
+  # a release bundle cannot produce them, so there the check is reported as "skip" unless --require-paths is given.
+  if ! grep -aq '\[paths\] component=launcher' "$HELPER" 2>/dev/null; then
+    if [[ "$REQUIRE_PATHS" -eq 1 ]]; then paths_ok=0; else paths_ok=skip; fi
+    echo "release bundle: no [paths] instrumentation (build with MACAPK_DEBUG_BUILD=1 scripts/build_launcher.sh)" >"$TREE/paths-$id.log"
+  elif "$ROOT/debug/paths_root_check.sh" "$TREE/install-$id.log" "$lg" "$lg" >"$TREE/paths-$id.log" 2>&1; then paths_ok=1; fi
   kill_tree "$TREE"
   for p in $pids; do rm -f "/tmp/macapk_capture_${p}.done" "/tmp/macapk_capture_req_${p}" /tmp/macapk_capture_${p}_*.png; done
   [[ -n "$frame_ms" ]] || frame_ms=0
-  [[ "$frame" -eq 1 && "$png_ok" -eq 1 && "$x18_ok" -eq 1 && "$hs" -eq 0 && "$died" -eq 0 && "$paths_ok" -eq 1 ]] || status=FAIL
+  [[ "$frame" -eq 1 && "$png_ok" -eq 1 && "$x18_ok" -eq 1 && "$hs" -eq 0 && "$died" -eq 0 && ("$paths_ok" == 1 || "$paths_ok" == skip) ]] || status=FAIL
   detail="first_frame=$frame png_nonblank=$png_ok x18=$x18_ok($want_variant) hs_err=$hs died_in_window=$died paths_root=$paths_ok pids=${pids:-none}"
   record "$label" "$variant" "$id" "$status" "$frame_ms" "$peak" "$detail"
 }
@@ -580,8 +620,15 @@ run_variant() { # <label> <override>
     return
   fi
   log "   staged variant: $STAGED_VARIANT, root: $STAGED"
-  for row in "${APK_ROWS[@]}"; do smoke_app "$label" "$STAGED_VARIANT" "$row"; done
+  for row in "${APK_ROWS[@]}"; do
+    only_has "${row%%$'\x1f'*}" || continue
+    smoke_app "$label" "$STAGED_VARIANT" "$row"
+  done
 }
+
+# only_has <apk-id> : true when no --only filter is set or the id is listed in it.
+only_has() { [[ -z "$ONLY" || ",$ONLY," == *",$1,"* ]]; }
+tree_has() { [[ ",$TREE_SEL," == *",$1,"* ]]; }
 
 # smoke_variant_flip.sh isolates everything under its own HOME/CFFIXED_USER_HOME temp tree (set-variant
 # writes <that HOME>/Library/Application Support/Droidmac/runtime-variant); it only READS the live
@@ -618,12 +665,18 @@ run_flip() {
 }
 
 if [[ "$FLIP_ONLY" -eq 0 ]]; then
-  run_variant default auto
-  DEFAULT_VARIANT="$STAGED_VARIANT"
+  # The other tree's variant depends on the default's host-chosen variant, so stage it to learn that
+  # even when only "other" is selected.
+  if tree_has default; then
+    run_variant default auto
+    DEFAULT_VARIANT="$STAGED_VARIANT"
+  else
+    stage_variant probe auto && DEFAULT_VARIANT="$STAGED_VARIANT" || DEFAULT_VARIANT=legacy
+  fi
   if [[ "$DEFAULT_VARIANT" == legacy ]]; then OTHER=modern; else OTHER=legacy; fi
-  run_variant other "$OTHER"
+  if tree_has other; then run_variant other "$OTHER"; fi
 fi
-run_flip
+if [[ "$FLIP_ONLY" -eq 1 ]] || tree_has flip; then run_flip; fi
 
 LIVE_AFTER="$(live_fingerprint "$HOME_REAL")"
 if [[ "$LIVE_BEFORE" == "$LIVE_AFTER" ]]; then

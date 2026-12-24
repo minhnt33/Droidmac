@@ -836,9 +836,9 @@ struct AppStubMain {
             stubLog("runtime identity: no build-id.txt (pre-freshness build)")
         }
         stubLog("resolved runtime: \(runtime.path)")
-#if DEBUG
-        stubLog("[paths] component=stub root=\(RuntimeInstall.stagedRoot.standardizedFileURL.path)")
-#endif
+        if ProcessInfo.processInfo.environment["MACAPK_PATHS_DEBUG"] == "1" {
+            stubLog("[paths] component=stub root=\(RuntimeInstall.stagedRoot.standardizedFileURL.path)")
+        }
 
         let androidRoot = contents.appendingPathComponent("android", isDirectory: true)
 
