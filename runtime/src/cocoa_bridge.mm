@@ -51,7 +51,9 @@ namespace macapk { static void MacApkOverlayAttach(NSWindow* w); }
 #include <unistd.h>        // unlink/rename -- self-capture request consume
 #include <cstring>         // std::strcmp / std::memcpy
 #include <map>             // window policy phase 3: remembered boxes by activity token
+#include "frame_stats.h"
 #include "macapk/self_capture.h"
+#include "macapk/screenshot_save.h"
 #include "macapk/screen_camera.h"      // Camera menu > Share Screen in Camera
 #include "macapk/app_process_group.h"   // AOSP killProcessGroup on app death (macapk_terminate_now)
 #include "macapk/pointer_capture.h"     // P3-CAPTURE: capture state + signal-safe teardown
@@ -1269,6 +1271,13 @@ static bool macapk_quit_under_way();   // defined with g_quit_t0 (macapk_termina
 static id macapk_bounded_nextDrawable(id self, SEL _cmd) {
     id d = macapk_nextDrawable_inner(self, _cmd);
     if (d) MacapkLayerCaptureOnDrawable((CAMetalLayer*)self, (id<CAMetalDrawable>)d);
+    if (d) {
+        const void* angle_layer = nullptr;
+#ifdef MACAPK_HAS_ANGLE
+        angle_layer = macapk::AngleBoundLayer();
+#endif
+        macapk::frame_stats::NoteVulkanAcquire((__bridge const void*)self, (__bridge const void*)g_unity_layer, angle_layer);
+    }
     return d;
 }
 
@@ -10127,6 +10136,67 @@ static void refresh_camera_menu_items(NSMenu* menu) {
 static MacApkCameraTarget* g_camera_target = nil;
 static NSMenuItem* g_camera_menu_item = nil;   // main thread only; set once the menu is shown
 
+// View > Screenshot. Self-capture only (self_capture.h): ask our own process for
+// its presented frame through the request file, so macOS never asks for Screen
+// Recording. The PNG is saved to ~/Pictures/Droidmac and revealed in Finder.
+@interface MacApkScreenshotTarget : NSObject <NSMenuItemValidation>
+@end
+@implementation MacApkScreenshotTarget {
+    NSString* _appTitle;
+    BOOL _pending;
+    NSTimeInterval _deadline;
+}
+- (instancetype)initWithAppTitle:(NSString*)title {
+    if ((self = [super init])) _appTitle = [title copy];
+    return self;
+}
+- (void)macapkScreenshot:(id)sender {
+    (void)sender;
+    if (_pending) return;
+    const int pid = (int)getpid();
+    if (!macapk::shot::RequestCapture("/tmp", pid)) {
+        std::fprintf(stderr, "[W] screenshot: cannot create the capture request\n");
+        NSBeep();
+        return;
+    }
+    _pending = YES;
+    _deadline = CACurrentMediaTime() + 6.0;
+    [self macapkPoll];
+}
+// The capture lands on the next present(s); the .done marker says every source
+// has finished, so poll for it on the main queue without blocking the UI.
+- (void)macapkPoll {
+    const int pid = (int)getpid();
+    const bool done = macapk::shot::FileExists(macapk::shot::DonePath("/tmp", pid));
+    if (!done && CACurrentMediaTime() < _deadline) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC),
+                       dispatch_get_main_queue(), ^{ [self macapkPoll]; });
+        return;
+    }
+    _pending = NO;
+    const std::string src = macapk::shot::PickSource("/tmp", pid);
+    const char* home = std::getenv("HOME");
+    std::string saved;
+    if (src.empty() ||
+        !macapk::shot::SaveScreenshot(
+            src, macapk::shot::ScreenshotDir(home ? home : ""),
+            _appTitle ? [_appTitle UTF8String] : "", std::time(nullptr), &saved)) {
+        std::fprintf(stderr, "[W] screenshot: no usable frame captured (%s)\n",
+                     done ? "blank or unreadable" : "timed out");
+        NSBeep();
+        return;
+    }
+    std::fprintf(stderr, "[I] screenshot: saved %s\n", saved.c_str());
+    NSURL* url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:saved.c_str()]];
+    if (url) [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[url]];
+}
+- (BOOL)validateMenuItem:(NSMenuItem*)item {
+    if ([item action] == @selector(macapkScreenshot:)) return !_pending;
+    return YES;
+}
+@end
+static MacApkScreenshotTarget* g_screenshot_target = nil;
+
 // Language menu target: rebuilt every time the menu opens (the supported list and the
 // checkmark come from Java, which is not up when the menu bar is constructed).
 @interface MacApkLanguageTarget : NSObject <NSMenuDelegate>
@@ -10470,6 +10540,21 @@ static void install_menu_bar(NSString* appTitle) {
     [rotate setKeyEquivalentModifierMask:NSEventModifierFlagCommand];
     [rotate setTarget:nil];   // responder chain -> MacApkMetalView
     [viewMenu addItem:rotate];
+
+    // Screenshot: Cmd+Opt+S. Cmd+Shift+S is Camera > Share Screen in Camera, and
+    // Cmd+Shift+3/4/5 belong to macOS; test/screenshot/shortcuts.sh keeps every
+    // menu shortcut unique.
+    if (!g_screenshot_target)
+        g_screenshot_target = [[MacApkScreenshotTarget alloc] initWithAppTitle:appTitle];
+    NSMenuItem* shot =
+        [[NSMenuItem alloc] initWithTitle:@"Screenshot"
+                                   action:@selector(macapkScreenshot:)
+                            keyEquivalent:@"s"];
+    [shot setKeyEquivalentModifierMask:NSEventModifierFlagCommand | NSEventModifierFlagOption];
+    [shot setTarget:g_screenshot_target];
+    [shot setToolTip:@"Save a picture of the app to Pictures/Droidmac and show it in Finder."];
+    [viewMenu addItem:shot];
+    [shot release];
     [viewItem setSubmenu:viewMenu];
 
     // Controls menu: pick the keyboard-binding profile.
