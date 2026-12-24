@@ -38,8 +38,12 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 
+import com.macapk.loader.VirtualTouchArbiter.Frame;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class TouchDispatcher {
@@ -293,6 +297,9 @@ public final class TouchDispatcher {
         float half = Math.max(8f, span * scale) / 2f;
         float x0 = px - half, x1 = px + half;
         long now = android.os.SystemClock.uptimeMillis();
+        List<VirtualTouchArbiter.Frame> routed = sStreams.pinch(phase, x0, py, x1, py, now,
+                streamsAllowed(), streamsProfileActive());
+        if (routed != null) { deliverFrames(routed); return; }
         try {
             if (phase == 0) {
                 s_gestureDownTime = now;
@@ -499,6 +506,9 @@ public final class TouchDispatcher {
         // Input recorder, at delivery like doDispatch (the loop's FIFO order).
         if (InputRecorder.ON) InputRecorder.motions(evs);
         for (TrackpadGestureMapper.Motion m : evs) {
+            List<VirtualTouchArbiter.Frame> routed = sStreams.trackpad(m,
+                    android.os.SystemClock.uptimeMillis(), streamsAllowed(), streamsProfileActive());
+            if (routed != null) { deliverFrames(routed); continue; }
             MotionEvent ev = multiPointerEvent(m);
             try {
                 if (deliverToTakenInputQueue(a, ev)) continue;
@@ -1174,6 +1184,175 @@ public final class TouchDispatcher {
     private static final VirtualTouchArbiter sArbiter = new VirtualTouchArbiter(MAX_HELD);
 
     static VirtualTouchArbiter macapkArbiter() { return sArbiter; }
+
+    /** The routing decision that puts the host mouse-as-finger, trackpad-hold and
+     *  pinch streams into the arbiter's single gesture, so a held key or stick
+     *  and one of these streams never each emit their own ACTION_DOWN (which
+     *  cancels the other's gesture in the guest). Android-free so the host
+     *  replay gate can drive it.
+     *
+     *  A stream is routed when it STARTS (its DOWN / phase 0) and stays routed to
+     *  its end, whatever happens to the profile in between: half a stream through
+     *  the arbiter and half around it would leave an orphan pointer. Every
+     *  method returns null when the stream is not routed (the caller keeps its
+     *  old path); an empty list means "routed, nothing to deliver". */
+    static final class ArbiterStreams {
+        static final int MOUSE_ID = -1, PINCH_A = -2, PINCH_B = -3;
+        static final int TRACKPAD_BASE = -16, TRACKPAD_SPAN = 64;
+
+        private final VirtualTouchArbiter arb;
+        private boolean mouseRouted, pinchRouted, trackpadRouted;
+
+        ArbiterStreams(VirtualTouchArbiter arb) {
+            if (arb == null) throw new NullPointerException("arbiter");
+            this.arb = arb;
+        }
+
+        static int trackpadControl(int pointerId) { return TRACKPAD_BASE - pointerId; }
+
+        static boolean isTrackpadControl(int controlId) {
+            return controlId <= TRACKPAD_BASE && controlId > TRACKPAD_BASE - TRACKPAD_SPAN;
+        }
+
+        /** A new stream joins the arbiter when a gesture is already open, or, for a
+         *  finger-class source, when a profile is active (its keys may press at
+         *  any moment). A SOURCE_MOUSE click only joins an OPEN gesture: with
+         *  nothing held it stays the mouse event the app expects. */
+        private boolean shouldRoute(boolean allowed, boolean profileActive, boolean mouseSource) {
+            if (!allowed) return false;
+            if (arb.activeCount() > 0) return true;
+            return profileActive && !mouseSource;
+        }
+
+        synchronized List<Frame> mouse(int action, float x, float y, long now,
+                                       boolean allowed, boolean profileActive, boolean mouseSource) {
+            if (action == VirtualTouchArbiter.ACTION_DOWN) {
+                mouseRouted = shouldRoute(allowed, profileActive, mouseSource);
+                if (!mouseRouted) return null;
+                return one(arb.down(MOUSE_ID, x, y, now));
+            }
+            if (!mouseRouted) return null;
+            if (action == VirtualTouchArbiter.ACTION_MOVE) return one(arb.move(MOUSE_ID, x, y, now));
+            mouseRouted = false;
+            return one(arb.up(MOUSE_ID, now));
+        }
+
+        /** The legacy two-pointer pinch (MACAPK_TRACKPAD_MULTITOUCH=0): phase 0
+         *  begin, 1 change, 2 end; pointer 0 at (x0,y0), pointer 1 at (x1,y1). */
+        synchronized List<Frame> pinch(int phase, float x0, float y0, float x1, float y1, long now,
+                                       boolean allowed, boolean profileActive) {
+            List<Frame> out = new ArrayList<>(2);
+            if (phase == 0) {
+                pinchRouted = shouldRoute(allowed, profileActive, false);
+                if (!pinchRouted) return null;
+                add(out, arb.down(PINCH_A, x0, y0, now));
+                add(out, arb.down(PINCH_B, x1, y1, now));
+            } else if (phase == 1) {
+                if (!pinchRouted) return null;
+                add(out, arb.move(PINCH_A, x0, y0, now));
+                Frame last = arb.move(PINCH_B, x1, y1, now);
+                if (last != null) { out.clear(); out.add(last); }
+            } else {
+                if (!pinchRouted) return null;
+                pinchRouted = false;
+                add(out, arb.up(PINCH_B, now));
+                add(out, arb.up(PINCH_A, now));
+            }
+            return out;
+        }
+
+        /** One Motion of the trackpad hold / synthesized pinch stream. */
+        synchronized List<Frame> trackpad(TrackpadGestureMapper.Motion m, long now,
+                                          boolean allowed, boolean profileActive) {
+            if (m.action == VirtualTouchArbiter.ACTION_DOWN) {
+                trackpadRouted = shouldRoute(allowed, profileActive, false);
+            }
+            if (!trackpadRouted) return null;
+            final long t = m.eventTime != 0L ? m.eventTime : now;
+            List<Frame> out = new ArrayList<>(2);
+            final int n = m.ids.length;
+            if (n == 0) return out;
+            final int i = Math.max(0, Math.min(m.index, n - 1));
+            switch (m.action) {
+                case VirtualTouchArbiter.ACTION_DOWN:
+                case VirtualTouchArbiter.ACTION_POINTER_DOWN:
+                    add(out, arb.down(trackpadControl(m.ids[i]), m.xs[i], m.ys[i], t));
+                    break;
+                case VirtualTouchArbiter.ACTION_MOVE: {
+                    Frame last = null;
+                    for (int k = 0; k < n; k++) {
+                        Frame f = arb.move(trackpadControl(m.ids[k]), m.xs[k], m.ys[k], t);
+                        if (f != null) last = f;
+                    }
+                    add(out, last);
+                    break;
+                }
+                case VirtualTouchArbiter.ACTION_POINTER_UP:
+                case VirtualTouchArbiter.ACTION_UP:
+                    add(out, arb.up(trackpadControl(m.ids[i]), t));
+                    if (m.action == VirtualTouchArbiter.ACTION_UP && !anyTrackpad()) trackpadRouted = false;
+                    break;
+                case TrackpadGestureMapper.ACTION_CANCEL:
+                    cancelTrackpad(out, t);
+                    trackpadRouted = false;
+                    break;
+                default:
+                    break;
+            }
+            return out;
+        }
+
+        private boolean anyTrackpad() {
+            for (int id : arb.activeControlIds()) if (isTrackpadControl(id)) return true;
+            return false;
+        }
+
+        /** A cancelled hold. When nothing but trackpad pointers are down the guest
+         *  gets one ACTION_CANCEL (a tap must not fire); with another source still
+         *  holding a pointer, only the trackpad pointers are lifted so that
+         *  source's gesture survives. */
+        private void cancelTrackpad(List<Frame> out, long t) {
+            int[] held = arb.activeControlIds();
+            boolean only = held.length > 0;
+            for (int id : held) if (!isTrackpadControl(id)) { only = false; break; }
+            Frame first = null;
+            for (int id : held) {
+                if (!isTrackpadControl(id)) continue;
+                Frame f = arb.up(id, t);
+                if (first == null) first = f;
+                if (!only) add(out, f);
+            }
+            if (only && first != null) {
+                out.add(new Frame(TrackpadGestureMapper.ACTION_CANCEL, 0, first.downTime, first.eventTime,
+                    first.controlIds, first.pointerIds, first.xs, first.ys));
+            }
+        }
+
+        private static List<Frame> one(Frame f) {
+            List<Frame> out = new ArrayList<>(1);
+            add(out, f);
+            return out;
+        }
+
+        private static void add(List<Frame> out, Frame f) { if (f != null) out.add(f); }
+    }
+
+    private static final ArbiterStreams sStreams = new ArbiterStreams(sArbiter);
+
+    private static void deliverFrames(java.util.List<VirtualTouchArbiter.Frame> frames) {
+        for (VirtualTouchArbiter.Frame f : frames) deliverFrame(f);
+    }
+
+    /** May a host stream join the arbiter right now? Not while a floating window
+     *  or a drag owns the pointer: the overlay stack's router is single-pointer
+     *  and must keep seeing those events. */
+    private static boolean streamsAllowed() {
+        return ActivityHost.peek() != null
+            && WindowOverlayStack.isEmpty() && !WindowOverlayStack.gesturePinnedToOverlay()
+            && !android.view.MacApkDragSession.isActive();
+    }
+
+    private static boolean streamsProfileActive() { return KeyBindProfiles.active() != null; }
 
     /** Build the N-pointer MotionEvent for an arbiter frame. The pointer ids,
      *  downTime and POINTER_ index packing all come from the frame.
@@ -2834,6 +3013,18 @@ public final class TouchDispatcher {
         float scale = macapkBackingScale();
         float px = x * scale;
         float py = (viewH - y) * scale;  // Y-flip: Cocoa origin bottom -> Android origin top
+        List<VirtualTouchArbiter.Frame> routed = sStreams.mouse(action, px, py,
+                android.os.SystemClock.uptimeMillis(), streamsAllowed(), streamsProfileActive(),
+                s_deliveringMouse != null);
+        if (routed != null) {
+            // The routed path skips dispatchSurfaceTouch, which owns these
+            // fields; macapkPointerIfDown (drag-and-drop) must still see the press.
+            s_ptrDown = !(action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL);
+            s_ptrX = px;
+            s_ptrY = py;
+            deliverFrames(routed);
+            return;
+        }
         dispatchSurfaceTouch(active, action, px, py,
                 Math.round(viewW * scale), Math.round(viewH * scale), logThis);
     }
