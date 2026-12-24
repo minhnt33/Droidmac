@@ -1166,85 +1166,65 @@ public final class TouchDispatcher {
         if (wPx > 0 && hPx > 0) { sSurfaceW = wPx; sSurfaceH = hPx; }
     }
 
-    private static final int     MAX_HELD  = 8;
-    private static final int[]   sHeldKey  = new int[MAX_HELD];
-    // A pointer id is STABLE for the lifetime of that pointer (AOSP contract:
-    // getPointerId(i) identifies the finger, the slot index does not). Slots
-    // compact on release, so the id cannot be the slot index -- otherwise
-    // releasing brake would silently renumber a still-held gas pointer and the
-    // engine would see the held finger vanish and a new one appear.
-    private static final int[]   sHeldId   = new int[MAX_HELD];
-    private static final float[] sHeldX    = new float[MAX_HELD];
-    private static final float[] sHeldY    = new float[MAX_HELD];
-    private static int           sHeldCount = 0;
+    private static final int MAX_HELD = 8;
 
-    /** Lowest id not currently in use, so ids stay small and reused. */
-    private static int allocPointerId() {
-        for (int id = 0; id < MAX_HELD; id++) {
-            boolean taken = false;
-            for (int i = 0; i < sHeldCount; i++) if (sHeldId[i] == id) { taken = true; break; }
-            if (!taken) return id;
-        }
-        return 0;
-    }
+    /** The one gesture every virtual source shares (bound keys today; gamepad,
+     *  macros and the pinch/trackpad streams route through it too). The control
+     *  id is the key code for a bound key. See VirtualTouchArbiter. */
+    private static final VirtualTouchArbiter sArbiter = new VirtualTouchArbiter(MAX_HELD);
 
-    private static int heldIndexOf(int keyCode) {
-        for (int i = 0; i < sHeldCount; i++) if (sHeldKey[i] == keyCode) return i;
-        return -1;
-    }
+    static VirtualTouchArbiter macapkArbiter() { return sArbiter; }
 
-    /** When the first bound key of the current held set went down. Same
-     *  contract as s_gestureDownTime, for the keyboard-driven touch stream. */
-    private static volatile long sHeldDownTime = 0L;
-
-    /** Build an N-pointer event over the currently-held slots. `action` should
-     *  already carry its pointer index for the POINTER_DOWN/UP forms.
+    /** Build the N-pointer MotionEvent for an arbiter frame. The pointer ids,
+     *  downTime and POINTER_ index packing all come from the frame.
      *
-     *  The source argument used to be 0. That worked only because this file's
-     *  obtain() silently rewrote a 0 source to SOURCE_TOUCHSCREEN; AOSP stores
-     *  what the caller passed, so the source has to be named here or every
-     *  keybind touch becomes SOURCE_UNKNOWN and a pointer-class-filtering
-     *  engine ignores it. size is 1f for the same reason PointerCoords no
-     *  longer defaults it: a real finger contact reports a size. */
-    private static MotionEvent heldEvent(int action, int count) {
-        long t = android.os.SystemClock.uptimeMillis();
-        long down = sHeldDownTime != 0L ? sHeldDownTime : t;
+     *  The source is named explicitly: AOSP stores what the caller passed, so a
+     *  0 would make every virtual touch SOURCE_UNKNOWN and a pointer-class-
+     *  filtering engine would ignore it. size is 1f for the same reason
+     *  PointerCoords no longer defaults it: a real finger contact reports a size. */
+    private static MotionEvent frameEvent(VirtualTouchArbiter.Frame f) {
+        int count = f.pointerCount();
         MotionEvent.PointerProperties[] props = new MotionEvent.PointerProperties[count];
         MotionEvent.PointerCoords[]     crds  = new MotionEvent.PointerCoords[count];
         for (int i = 0; i < count; i++) {
             MotionEvent.PointerProperties p = new MotionEvent.PointerProperties();
-            p.id = sHeldId[i];
+            p.id = f.pointerIds[i];
             p.toolType = MotionEvent.TOOL_TYPE_FINGER;
             props[i] = p;
             MotionEvent.PointerCoords c = new MotionEvent.PointerCoords();
-            c.x = sHeldX[i];
-            c.y = sHeldY[i];
+            c.x = f.xs[i];
+            c.y = f.ys[i];
             c.pressure = 1f;
             c.size = 1f;
             crds[i] = c;
         }
-        return MotionEvent.obtain(down, t, action, count, props, crds,
+        return MotionEvent.obtain(f.downTime, f.eventTime, f.action, count, props, crds,
                                   0, 0, 1f, 1f, TOUCHSCREEN_DEVICE_ID, 0,
                                   android.view.InputDevice.SOURCE_TOUCHSCREEN, 0);
     }
 
-    /** `cx`/`cy` are the coordinates of the pointer this event is ABOUT, which
-     *  for a POINTER_DOWN/UP is not pointer 0 -- the renderer-direct fallback is
-     *  single-touch, so it must be told the point that actually changed. */
-    private static void deliverHeld(MotionEvent ev, float cx, float cy, int cid) {
+    /** Deliver one arbiter frame. For a MOVE the renderer-direct fallback is told
+     *  about every pointer; otherwise about the one the event is ABOUT, which for
+     *  a POINTER_DOWN/UP is not pointer 0 -- that fallback is single-touch. */
+    private static void deliverFrame(VirtualTouchArbiter.Frame f) {
+        MotionEvent ev = frameEvent(f);
         Activity a = ActivityHost.peek();
         if (a == null) { ev.recycle(); return; }
         if (deliverToTakenInputQueue(a, ev)) return;
         try { a.dispatchTouchEvent(ev); }
-        catch (Throwable t) { NativeLog.w(TAG, "keybind dispatch: " + t); }
-        // Engines whose onTouchEvent queues to a GLThread that never drains
-        // need the renderer-direct path too -- same reasoning as doDispatch
-        // (and the same v1.0.1639 suppression when the queue IS drained).
-        // v1.0.833: `cid` is the id of the pointer this event is about. Passing
-        // it is what makes simultaneous bound keys work on cocos2d-x: without
-        // it every held pointer collapsed onto id 0 and the POINTER_ forms were
-        // dropped entirely.
-        try { dispatchToRenderer(a, ev.getActionMasked(), cx, cy, cid); }
+        catch (Throwable t) { NativeLog.w(TAG, "virtual touch dispatch: " + t); }
+        // v1.0.833: passing the pointer id is what makes simultaneous bound keys
+        // work on cocos2d-x: without it every held pointer collapsed onto id 0
+        // and the POINTER_ forms were dropped entirely.
+        try {
+            if (f.actionMasked == MotionEvent.ACTION_MOVE) {
+                for (int i = 0; i < f.pointerCount(); i++)
+                    dispatchToRenderer(a, f.actionMasked, f.xs[i], f.ys[i], f.pointerIds[i]);
+            } else {
+                int i = f.actionIndex;
+                dispatchToRenderer(a, f.actionMasked, f.xs[i], f.ys[i], f.pointerIds[i]);
+            }
+        }
         catch (Throwable ignored) { }
         finally { ev.recycle(); }
     }
@@ -1252,64 +1232,34 @@ public final class TouchDispatcher {
     /** A bound key went DOWN: start holding a pointer at (px,py) in surface
      *  pixels. Idempotent -- key auto-repeat must not add a second pointer. */
     public static void macapkKeyBindDown(int keyCode, float px, float py) {
-        MotionEvent ev;
-        int downId;
         // Build under the lock, DISPATCH outside it: dispatchTouchEvent runs
         // guest code, which can re-enter this class, and holding a static lock
         // across a guest call is how a deadlock gets built by accident.
+        VirtualTouchArbiter.Frame f;
         synchronized (TouchDispatcher.class) {
-            if (heldIndexOf(keyCode) >= 0) return;      // already held (auto-repeat)
-            if (sHeldCount >= MAX_HELD) return;
+            if (sArbiter.isActive(keyCode) || sArbiter.activeCount() >= MAX_HELD) return;
             noteRealInput();                      // a REAL user action
-            int id  = allocPointerId();   // BEFORE sHeldCount++ so it scans the live set
-            int idx = sHeldCount++;
-            // The gesture starts at the FIRST finger; later POINTER_DOWNs keep
-            // the same downTime, exactly as AOSP's InputDispatcher does.
-            if (idx == 0) sHeldDownTime = android.os.SystemClock.uptimeMillis();
-            sHeldKey[idx] = keyCode; sHeldId[idx] = id;
-            sHeldX[idx] = px; sHeldY[idx] = py;
-            int action = (idx == 0)
-                ? MotionEvent.ACTION_DOWN
-                : (MotionEvent.ACTION_POINTER_DOWN
-                   | (idx << MotionEvent.ACTION_POINTER_INDEX_SHIFT));
-            ev = heldEvent(action, sHeldCount);
-            downId = id;
+            f = sArbiter.down(keyCode, px, py, android.os.SystemClock.uptimeMillis());
         }
-        deliverHeld(ev, px, py, downId);
+        if (f != null) deliverFrame(f);
     }
 
     /** A bound key went UP: release its pointer. */
     public static void macapkKeyBindUp(int keyCode) {
-        MotionEvent ev;
-        float cx, cy;
-        int cid;
-        synchronized (TouchDispatcher.class) {
-            int idx = heldIndexOf(keyCode);
-            if (idx < 0) return;
-            int action = (sHeldCount == 1)
-                ? MotionEvent.ACTION_UP
-                : (MotionEvent.ACTION_POINTER_UP
-                   | (idx << MotionEvent.ACTION_POINTER_INDEX_SHIFT));
-            // The UP event must still DESCRIBE the pointer being lifted, so
-            // build it before compacting the slot array.
-            cx = sHeldX[idx]; cy = sHeldY[idx]; cid = sHeldId[idx];
-            ev = heldEvent(action, sHeldCount);
-            for (int i = idx; i < sHeldCount - 1; i++) {
-                sHeldKey[i] = sHeldKey[i + 1];
-                sHeldId[i]  = sHeldId[i + 1];
-                sHeldX[i]   = sHeldX[i + 1];
-                sHeldY[i]   = sHeldY[i + 1];
-            }
-            sHeldCount--;
-            if (sHeldCount == 0) sHeldDownTime = 0L;   // gesture over
-        }
-        deliverHeld(ev, cx, cy, cid);
+        VirtualTouchArbiter.Frame f = sArbiter.up(keyCode, android.os.SystemClock.uptimeMillis());
+        if (f != null) deliverFrame(f);
     }
 
     /** Drop every held pointer without delivering UPs. For teardown paths
      *  (activity finished) where the guest is going away anyway. */
     public static void macapkKeyBindReset() {
-        synchronized (TouchDispatcher.class) { sHeldCount = 0; sHeldDownTime = 0L; }
+        sArbiter.reset();
+    }
+
+    /** Per-frame hook for the arbiter's smoothing / turbo / macro tick hooks;
+     *  delivers whatever frames they produce. */
+    public static void macapkArbiterTick(long now) {
+        for (VirtualTouchArbiter.Frame f : sArbiter.tick(now)) deliverFrame(f);
     }
 
     // ---- the inject driver (MACAPK_INJECT_FILE) ----

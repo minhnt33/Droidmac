@@ -85,7 +85,7 @@ mkdir -p "$TMP"
 # already prunes these from the OUTPUT tree; mirror the rule here for
 # the INPUT tree so javac never gets handed them in the first place.
 JAVA_LIST="$BUILD/.java.list"
-find "$RT_DIR/java" -name '*.java' ! -path '* [2-9].java' \
+find "$RT_DIR/java" -name '*.java' ! -path '* [2-9].java' ! -path "$RT_DIR/java/test/*" \
     | sort > "$JAVA_LIST"
 # Android's org.apache.http.legacy (thirdparty/apache-http-legacy/README.md):
 # the REAL Apache HttpClient Android ships, pulled from an Android 14 system
