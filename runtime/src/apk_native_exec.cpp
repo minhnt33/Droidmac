@@ -128,6 +128,7 @@
 
 #include "macapk/apk_native_exec.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -308,13 +309,32 @@ bool gate_on() {
     // Safety, from the subsystem's own design rather than optimism: an app that
     // ships no native executable is UNAFFECTED either way -- the reconcile walk
     // finds nothing and returns 0, which is the overwhelmingly common case. The
-    // walk is idempotent and reads only the first page of each candidate file.
+    // walk is idempotent and only compares helper bytes for installed stand-ins.
     //
     // Escape hatch retained for A/B bisection: MACAPK_ELFEXEC=0 forces it off,
     // and the OFF pass reverts any previously installed stand-in, so flipping
     // back needs no cache wipe.
     const char* e = std::getenv("MACAPK_ELFEXEC");
     return !(e && e[0] == '0');
+}
+
+// Restamping can change LC_BUILD_VERSION.sdk without changing file size.
+// Compare the helper itself (including its SDK and build), since the installing
+// runtime's stamp need not match the staged helper's.
+bool helper_matches(const fs::path& helper, const fs::path& visible) {
+    std::error_code ec;
+    uintmax_t remaining = fs::file_size(helper, ec);
+    if (ec || !remaining) return false;
+    if (fs::file_size(visible, ec) != remaining || ec) return false;
+
+    std::ifstream src(helper, std::ios::binary), dst(visible, std::ios::binary);
+    char a[8192], b[8192];
+    while (remaining) {
+        const size_t n = std::min<uintmax_t>(remaining, sizeof(a));
+        if (!src.read(a, n) || !dst.read(b, n) || std::memcmp(a, b, n) != 0) return false;
+        remaining -= n;
+    }
+    return true;
 }
 
 // Copy the helper, preserving nothing but the bytes: a hard link would make
@@ -389,9 +409,7 @@ size_t reconcile_dir(const fs::path& libdir, const fs::path& helper,
                 continue;
             }
             // Gate on: make sure the visible path is our stand-in and current.
-            std::error_code sec;
-            bool need = migrated || !fs::exists(visible, sec) || !is_macho(visible)
-                || fs::file_size(visible, sec) != fs::file_size(helper, sec);
+            const bool need = migrated || !is_macho(visible) || !helper_matches(helper, visible);
             if (need && !install_helper(helper, visible)) continue;
             ++installed;
         }
