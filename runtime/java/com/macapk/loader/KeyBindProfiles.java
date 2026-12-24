@@ -7,7 +7,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -52,18 +54,52 @@ public final class KeyBindProfiles {
         }
     }
 
+    /** Profile file format: v1 has no {@code version} field (plain taps in
+     *  {@code bindings}); v2 writes {@code "version": 2} and adds a
+     *  {@code controls} array for the richer control types. */
+    public static final int VERSION_1 = 1;
+    public static final int VERSION_2 = 2;
+
+    /** Suffix of an exported / importable profile file. */
+    public static final String EXPORT_SUFFIX = ".droidmac-keys.json";
+
     /** A named set of bindings, optionally auto-selected for one package. */
     public static final class Profile {
         public final String        name;
         public final String        packageName;   // may be null: applies to anything
         public final List<Binding> bindings;
+        /** File format version this profile will be written as. A profile with
+         *  {@link #controls} is always v2; a v1 profile stays v1 on save. */
+        public final int           version;
+        /** v2 control entries, kept as raw JSON so a control type this build
+         *  does not know survives a load/save. Empty for v1. */
+        public final List<JSONObject> controls;
+        /** Top-level fields this class does not model, preserved on save. */
+        final JSONObject           extras;
 
         public Profile(String name, String packageName, List<Binding> bindings) {
+            this(name, packageName, bindings, VERSION_1, null, null);
+        }
+
+        public Profile(String name, String packageName, List<Binding> bindings,
+                       int version, List<JSONObject> controls, JSONObject extras) {
             this.name        = name;
             this.packageName = packageName;
             this.bindings    = bindings == null
                 ? Collections.<Binding>emptyList()
                 : Collections.unmodifiableList(new ArrayList<>(bindings));
+            this.controls    = controls == null
+                ? Collections.<JSONObject>emptyList()
+                : Collections.unmodifiableList(new ArrayList<>(controls));
+            this.version     = (version >= VERSION_2 || !this.controls.isEmpty())
+                ? VERSION_2 : VERSION_1;
+            this.extras      = extras == null ? new JSONObject() : extras;
+        }
+
+        /** Same profile with new content, carrying the unknown fields over so an
+         *  editor save does not drop them. */
+        public Profile with(List<Binding> newBindings, List<JSONObject> newControls) {
+            return new Profile(name, packageName, newBindings, version, newControls, extras);
         }
 
         /** The binding for a key code, or null. Linear scan: a profile has a
@@ -114,7 +150,7 @@ public final class KeyBindProfiles {
         if (files != null) {
             for (File f : files) {
                 String n = f.getName();
-                if (n.endsWith(".json")) out.add(n.substring(0, n.length() - 5));
+                if (n.endsWith(".json") && !n.endsWith(EXPORT_SUFFIX)) out.add(n.substring(0, n.length() - 5));
             }
         }
         Collections.sort(out);
@@ -127,30 +163,84 @@ public final class KeyBindProfiles {
         File f = profileFile(name);
         if (!f.isFile()) return null;
         try {
-            String text = new String(Files.readAllBytes(f.toPath()),
-                                     StandardCharsets.UTF_8);
-            JSONObject root = new JSONObject(text);
-            JSONArray arr = root.optJSONArray("bindings");
-            List<Binding> bs = new ArrayList<>();
-            for (int i = 0; arr != null && i < arr.length(); i++) {
-                JSONObject o = arr.optJSONObject(i);
-                if (o == null) continue;
-                bs.add(new Binding(
-                    o.optInt("keyCode", 0),
-                    (float) o.optDouble("x", 0.0),
-                    (float) o.optDouble("y", 0.0),
-                    o.optString("label", "")));
-            }
-            return new Profile(root.optString("name", name),
-                               root.has("package") ? root.optString("package") : null,
-                               bs);
+            return parse(new String(Files.readAllBytes(f.toPath()),
+                                    StandardCharsets.UTF_8), name);
         } catch (Throwable t) {
             NativeLog.w("Mac.apk.KeyBind", "load(" + name + ") failed: " + t);
             return null;
         }
     }
 
-    /** Persist a profile. Returns false (and logs) rather than throwing. */
+    /** Parse profile JSON of either version. A missing {@code version} is v1.
+     *  Package-private for the host unit test. */
+    static Profile parse(String text, String fallbackName) throws org.json.JSONException {
+        JSONObject root = new JSONObject(text);
+        JSONArray arr = root.optJSONArray("bindings");
+        List<Binding> bs = new ArrayList<>();
+        for (int i = 0; arr != null && i < arr.length(); i++) {
+            JSONObject o = arr.optJSONObject(i);
+            if (o == null) continue;
+            bs.add(new Binding(
+                o.optInt("keyCode", 0),
+                (float) o.optDouble("x", 0.0),
+                (float) o.optDouble("y", 0.0),
+                o.optString("label", "")));
+        }
+        int version = root.optInt("version", VERSION_1);
+        List<JSONObject> controls = new ArrayList<>();
+        JSONArray carr = version >= VERSION_2 ? root.optJSONArray("controls") : null;
+        for (int i = 0; carr != null && i < carr.length(); i++) {
+            JSONObject o = carr.optJSONObject(i);
+            if (o != null) controls.add(o);
+        }
+        JSONObject extras = new JSONObject();
+        for (Iterator<String> it = root.keys(); it.hasNext(); ) {
+            String k = it.next();
+            if (!isModelled(k, version)) extras.put(k, root.opt(k));
+        }
+        return new Profile(root.optString("name", fallbackName),
+                           root.has("package") ? root.optString("package") : null,
+                           bs, version, controls, extras);
+    }
+
+    /** A v1 file never owned a {@code controls} field, so one found there is an
+     *  unknown field to preserve, not a v2 array to interpret. */
+    private static boolean isModelled(String key, int version) {
+        return "name".equals(key) || "package".equals(key) || "bindings".equals(key)
+            || "version".equals(key) || ("controls".equals(key) && version >= VERSION_2);
+    }
+
+    /** Serialise to the on-disk shape. A v1 profile without extras produces
+     *  exactly the bytes the pre-v2 writer did. */
+    static JSONObject toJson(Profile p) throws org.json.JSONException {
+        JSONArray arr = new JSONArray();
+        for (Binding b : p.bindings) {
+            JSONObject o = new JSONObject();
+            o.put("keyCode", b.keyCode);
+            o.put("x", (double) b.nx);
+            o.put("y", (double) b.ny);
+            o.put("label", b.label);
+            arr.put(o);
+        }
+        JSONObject root = new JSONObject();
+        root.put("name", p.name);
+        if (p.packageName != null) root.put("package", p.packageName);
+        root.put("bindings", arr);
+        if (p.version >= VERSION_2) {
+            root.put("version", VERSION_2);
+            JSONArray carr = new JSONArray();
+            for (JSONObject c : p.controls) carr.put(c);
+            root.put("controls", carr);
+        }
+        for (Iterator<String> it = p.extras.keys(); it.hasNext(); ) {
+            String k = it.next();
+            if (!root.has(k)) root.put(k, p.extras.opt(k));
+        }
+        return root;
+    }
+
+    /** Persist a profile. Returns false (and logs) rather than throwing. On
+     *  success every registered {@link ReloadListener} is told. */
     public static boolean save(Profile p) {
         if (p == null || p.name == null) return false;
         try {
@@ -159,27 +249,86 @@ public final class KeyBindProfiles {
                 NativeLog.w("Mac.apk.KeyBind", "cannot create " + dir);
                 return false;
             }
-            JSONArray arr = new JSONArray();
-            for (Binding b : p.bindings) {
-                JSONObject o = new JSONObject();
-                o.put("keyCode", b.keyCode);
-                o.put("x", (double) b.nx);
-                o.put("y", (double) b.ny);
-                o.put("label", b.label);
-                arr.put(o);
-            }
-            JSONObject root = new JSONObject();
-            root.put("name", p.name);
-            if (p.packageName != null) root.put("package", p.packageName);
-            root.put("bindings", arr);
-            byte[] out = root.toString(2).getBytes(StandardCharsets.UTF_8);
+            byte[] out = toJson(p).toString(2).getBytes(StandardCharsets.UTF_8);
             try (FileOutputStream fos = new FileOutputStream(profileFile(p.name))) {
                 fos.write(out);
             }
-            return true;
         } catch (Throwable t) {
             NativeLog.w("Mac.apk.KeyBind", "save(" + p.name + ") failed: " + t);
             return false;
+        }
+        fireReload(p.name);
+        return true;
+    }
+
+    // ---- reload hook -------------------------------------------------------
+
+    /** Called after a profile was written, so the live dispatcher can pick up
+     *  the new content. The overlay editor's save is the intended trigger. */
+    public interface ReloadListener {
+        void onProfileSaved(String name);
+    }
+
+    private static final List<ReloadListener> sListeners = new CopyOnWriteArrayList<>();
+
+    public static void addReloadListener(ReloadListener l) {
+        if (l != null && !sListeners.contains(l)) sListeners.add(l);
+    }
+
+    public static void removeReloadListener(ReloadListener l) {
+        sListeners.remove(l);
+    }
+
+    private static void fireReload(String name) {
+        for (ReloadListener l : sListeners) {
+            try {
+                l.onProfileSaved(name);
+            } catch (Throwable t) {
+                NativeLog.w("Mac.apk.KeyBind", "reload listener failed: " + t);
+            }
+        }
+    }
+
+    // ---- import / export ---------------------------------------------------
+
+    /** File name an exported profile gets: sanitised name + {@code .droidmac-keys.json}. */
+    public static String exportFileName(String name) {
+        return sanitize(name == null ? "" : name) + EXPORT_SUFFIX;
+    }
+
+    /** Write a saved profile into {@code dir} as {@code <name>.droidmac-keys.json}.
+     *  Returns the file, or null if the profile is missing or the write failed. */
+    public static File exportProfile(String name, File dir) {
+        if (name == null || dir == null) return null;
+        Profile p = load(name);
+        if (p == null) return null;
+        try {
+            if (!dir.isDirectory() && !dir.mkdirs()) return null;
+            File dest = new File(dir, exportFileName(p.name));
+            try (FileOutputStream fos = new FileOutputStream(dest)) {
+                fos.write(toJson(p).toString(2).getBytes(StandardCharsets.UTF_8));
+            }
+            return dest;
+        } catch (Throwable t) {
+            NativeLog.w("Mac.apk.KeyBind", "export(" + name + ") failed: " + t);
+            return null;
+        }
+    }
+
+    /** Import a {@code .droidmac-keys.json} file and save it under the name it
+     *  carries (overwriting a same-named profile). Returns the saved name, or
+     *  null if the file is not a profile. */
+    public static String importProfile(File file) {
+        if (file == null || !file.isFile() || !file.getName().endsWith(EXPORT_SUFFIX)) return null;
+        try {
+            String base = file.getName();
+            Profile p = parse(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8),
+                              base.substring(0, base.length() - EXPORT_SUFFIX.length()));
+            if (p.name == null || p.name.isEmpty()) return null;
+            return save(p) ? p.name : null;
+        } catch (Throwable t) {
+            NativeLog.w("Mac.apk.KeyBind", "import(" + file + ") failed: " + t);
+            return null;
         }
     }
 
