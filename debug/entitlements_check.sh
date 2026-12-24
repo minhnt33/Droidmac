@@ -55,6 +55,11 @@ contents="${MACAPK_CANONICAL_APP:-/Applications/Droidmac.app}/Contents"
 rc=0
 for suffix in "" "-legacy"; do
   check_binary "$contents/Resources/macapk-runtime$suffix" || rc=1
-  check_binary "$contents/bin/macapk-elfexec$suffix" || rc=1
 done
+# Translator-free bundles omit both elfexec helpers; a partial pair still fails.
+if [ -f "$contents/bin/macapk-elfexec" ] || [ -f "$contents/bin/macapk-elfexec-legacy" ]; then
+  for suffix in "" "-legacy"; do
+    check_binary "$contents/bin/macapk-elfexec$suffix" || rc=1
+  done
+fi
 exit "$rc"

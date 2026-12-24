@@ -404,8 +404,12 @@ fi
 [ -f "$APP/Contents/Helpers/macapk-system" ] && \
     sign "$APP/Contents/Helpers/macapk-system" --entitlements "$ENT" --identifier com.droidmac.system
 # Stamp after recursive relocation, immediately before signing each guest.
-guests=("$RES/macapk-runtime" "$RES/macapk-runtime-legacy"
-        "$BIN/macapk-elfexec" "$BIN/macapk-elfexec-legacy")
+guests=("$RES/macapk-runtime" "$RES/macapk-runtime-legacy")
+# Translator-free builds omit both elfexec helpers; a partial pair is an error
+# (the missing half fails prepare/sign/verify below).
+if [ -f "$BIN/macapk-elfexec" ] || [ -f "$BIN/macapk-elfexec-legacy" ]; then
+    guests+=("$BIN/macapk-elfexec" "$BIN/macapk-elfexec-legacy")
+fi
 for image in "${guests[@]}"; do
     prepare_guest_for_signing "$image"
     sign "$image" --entitlements "$ENT"
