@@ -18,8 +18,8 @@
 #                           compares (catches staging that bypassed
 #                           runtime/scripts/build.sh)
 #   4. BUNDLES              dev build/Droidmac.app and the canonical installed
-#                           app vs the repo: build-id string compare, runtime
-#                           binary __TEXT compare, AND the three SWIFT
+#                           app vs the repo: build-id string compare, guest
+#                           binary __TEXT and SDK compare, AND the three SWIFT
 #                           execution surfaces (Contents/MacOS/MacApk, the GUI;
 #                           Contents/bin/macapk-installhelper, every headless
 #                           install; Contents/Resources/appstub/MacApkAppStub,
@@ -29,7 +29,8 @@
 #                           to the canonical template BY CONTENT
 #   6. SHARED RUNTIME       the copy installed apps actually EXECUTE, at
 #                           ~/Library/Application Support/Droidmac/runtime --
-#                           asked of macapk-installhelper, never recomputed here
+#                           ask macapk-installhelper for status and check the
+#                           mapped guest copies under its stagedRoot
 #   7. PER-APP CACHES       cached classes.jar carrying a JAVA_ID that no
 #                           longer matches (third field of .source-mtime),
 #                           lib_native dylibs whose <dylib>.nativeid sidecar no
@@ -352,18 +353,40 @@ target_newer_source() {
     return 1
 }
 
+# build.sh restamps one CMake output per target. Both staged names depend
+# on that same unsuffixed output and source list.
+check_guest_target() {
+    local name="$1" built="$2" sources="$3" base="$4" suffix image newer
+    shift 4
+    for suffix in "" "-legacy"; do
+        image="$name$suffix"
+        if [ ! -f "$BIN/$image" ] || [ ! -x "$BIN/$image" ]; then
+            stale "bin/$image missing or not executable -- rerun runtime/scripts/build.sh"
+            continue
+        fi
+        newer="$(target_newer_source "$BIN/$image" "$sources" "$base" "$@")"
+        if [ -n "$newer" ]; then
+            stale "bin/$image predates edited source (e.g. $newer)"
+        elif [ -f "$built/$name" ] && [ "$built/$name" -nt "$BIN/$image" ]; then
+            stale "bin/$image older than the cmake output (built but never staged; rerun runtime/scripts/build.sh)"
+        else
+            fresh "bin/$image newer than its own sources"
+        fi
+    done
+}
+
+# Capstone-less builds omit the translator and both of its helpers.
+has_translator() {
+    [ -f "$1/macapk-translator" ] || [ -f "$1/macapk-elfexec" ] || [ -f "$1/macapk-elfexec-legacy" ]
+}
+
 [ "$QUIET" -eq 1 ] || echo "== Mac.apk staleness =="
 
 # ---- 1. staged vs built ----------------------------------------------------
-if [ ! -x "$BIN/macapk-runtime" ]; then
+if [ ! -f "$BIN/macapk-runtime" ] && [ ! -f "$BIN/macapk-runtime-legacy" ] && [ ! -f "$NATIVE_BUILD/macapk-runtime" ]; then
     note "runtime not built/staged yet (runtime/scripts/build.sh); nothing to judge"
 else
-    if [ -f "$NATIVE_BUILD/macapk-runtime" ] && [ "$NATIVE_BUILD/macapk-runtime" -nt "$BIN/macapk-runtime" ]; then
-        stale "bin/macapk-runtime older than the cmake output (built but never staged; rerun runtime/scripts/build.sh)"
-    else
-        fresh "bin/macapk-runtime is the newest built runtime"
-    fi
-    for t in macapk-translator libmacapk-bionic-shim.dylib macapk-elfexec; do
+    for t in macapk-translator libmacapk-bionic-shim.dylib; do
         if [ -f "$TR_BUILD/$t" ] && [ -f "$BIN/$t" ] && [ "$TR_BUILD/$t" -nt "$BIN/$t" ]; then
             stale "bin/$t older than the translator build output (built but never staged)"
         fi
@@ -395,15 +418,8 @@ else
     # to catch. See the derivation block above the "== Mac.apk staleness =="
     # banner for the incident (arm64_native.cpp) that made both mistakes at
     # once, in these same two rows.
-    if [ -f "$BIN/macapk-runtime" ]; then
-        NEWER_RT="$(target_newer_source "$BIN/macapk-runtime" "$RUNTIME_SRCS" "$REPO/runtime" \
-                        "$REPO/runtime/src" "$REPO/runtime/include")"
-        if [ -n "$NEWER_RT" ]; then
-            stale "bin/macapk-runtime predates edited runtime source (e.g. $NEWER_RT)"
-        else
-            fresh "bin/macapk-runtime newer than every runtime source"
-        fi
-    fi
+    check_guest_target macapk-runtime "$NATIVE_BUILD" "$RUNTIME_SRCS" "$REPO/runtime" \
+        "$REPO/runtime/src" "$REPO/runtime/include"
     if [ -f "$BIN/libmacapk-app-stub.dylib" ]; then
         NEWER_AS="$(target_newer_source "$BIN/libmacapk-app-stub.dylib" "$APPSTUB_SRCS" "$REPO/runtime")"
         if [ -n "$NEWER_AS" ]; then
@@ -429,13 +445,8 @@ else
             fresh "bin/libmacapk-bionic-shim.dylib newer than its own sources"
         fi
     fi
-    if [ -f "$BIN/macapk-elfexec" ]; then
-        NEWER_EX="$(target_newer_source "$BIN/macapk-elfexec" "$ELFEXEC_SRCS" "$REPO/runtime/translator")"
-        if [ -n "$NEWER_EX" ]; then
-            stale "bin/macapk-elfexec predates edited source (e.g. $NEWER_EX)"
-        else
-            fresh "bin/macapk-elfexec newer than its own source"
-        fi
+    if has_translator "$BIN" || [ -f "$TR_BUILD/macapk-elfexec" ]; then
+        check_guest_target macapk-elfexec "$TR_BUILD" "$ELFEXEC_SRCS" "$REPO/runtime/translator"
     fi
 
     # ---- 3. build-id.txt describes the staged artifacts --------------------
@@ -468,6 +479,19 @@ else
     fi
 
     # ---- 4. bundles vs repo -------------------------------------------------
+    # Relinking and signing change the bytes, but must preserve both the
+    # executable code and the SDK stamp distinguishing the two variants.
+    guest_identity() (
+        set -o pipefail
+        vtool -show-build "$1" | awk '
+            $1 == "minos" { print $1, $2 }
+            $1 == "sdk" { print $1, $2; found = 1 }
+            END { if (!found) exit 1 }' || return 1
+        otool -s __TEXT __text "$1" | awk '
+            NR > 2 && NF > 1 { $1=""; print; found = 1 }
+            END { if (!found) exit 1 }' | shasum
+    )
+
     check_bundle() {  # $1 = bundle path, $2 = short label
         local app="$1" label="$2" c bid cbid
         c="$app/Contents"
@@ -502,29 +526,27 @@ else
         # worse than no check at all: it trains readers to ignore the one
         # instrument that exists to catch the real hazard (2026-08-10, the GUI
         # and the harnesses running different code while sharing one cache).
-        #
-        # So compare the EXECUTABLE CODE instead -- __TEXT is what actually
-        # decides "is the GUI running the code I just built". A genuine
-        # stale bundle differs there; a correctly relinked one does not.
-        if [ -f "$c/Resources/macapk-runtime" ] && [ -f "$BIN/macapk-runtime" ]; then
-            _text_hash() {
-                otool -s __TEXT __text "$1" 2>/dev/null | tail -n +3 \
-                    | awk '{$1=""; print}' | shasum | cut -d' ' -f1
-            }
-            _c_text="$(_text_hash "$c/Resources/macapk-runtime")"
-            _r_text="$(_text_hash "$BIN/macapk-runtime")"
-            if [ -z "$_c_text" ] || [ -z "$_r_text" ]; then
-                note "$label runtime binary: could not read __TEXT (otool failed); skipping the code comparison"
-            elif [ "$_c_text" = "$_r_text" ]; then
-                if [ "$(md5 -q "$c/Resources/macapk-runtime")" = "$(md5 -q "$BIN/macapk-runtime")" ]; then
-                    fresh "$label runtime binary is byte-identical to the repo's"
-                else
-                    fresh "$label runtime binary has the same __TEXT as the repo's (differs only by the expected @rpath relink + re-sign)"
-                fi
-            else
-                stale "$label runtime binary CODE DIFFERS from the repo's (the GUI would test different code than the harnesses)"
-            fi
+        local rel repo_image bundled_id repo_id
+        local guests=(Resources/macapk-runtime Resources/macapk-runtime-legacy)
+        if has_translator "$BIN" || has_translator "$c/bin"; then
+            guests+=(bin/macapk-elfexec bin/macapk-elfexec-legacy)
         fi
+        for rel in "${guests[@]}"; do
+            repo_image="$BIN/${rel##*/}"
+            if [ ! -f "$c/$rel" ]; then
+                stale "$label is missing $rel"
+            elif [ ! -f "$repo_image" ]; then
+                stale "$label $rel has no corresponding repo binary"
+            elif cmp -s "$c/$rel" "$repo_image"; then
+                fresh "$label $rel is byte-identical to the repo's"
+            elif ! bundled_id="$(guest_identity "$c/$rel")" || ! repo_id="$(guest_identity "$repo_image")"; then
+                stale "$label $rel cannot verify __TEXT and SDK against the repo"
+            elif [ "$bundled_id" = "$repo_id" ]; then
+                fresh "$label $rel has the same __TEXT and SDK as the repo's (relinked or re-signed)"
+            else
+                stale "$label $rel code or build stamp differs from the repo's"
+            fi
+        done
 
         # ---- the THREE SWIFT EXECUTION SURFACES ---------------------------
         # Added 2026-08-19. Until now this function inspected Contents/build-id.txt
@@ -693,14 +715,28 @@ check_app_stubs() {
 # v1.0.997 at 09:15, while THIS SCRIPT said FRESH throughout -- because it
 # modelled the canonical app and not the copy that runs.
 #
-# NOT REIMPLEMENTED HERE, deliberately. RuntimeInstall.state() compares the
-# staged payload against the bundle file by file (size, mtime) -- the only
-# signal that can see a main.cpp edit, since NATIVE_ID does not cover
-# macapk-runtime -- and macapk-installhelper is a headless CLI over exactly that
-# function. A second answer computed in shell here is the divergence this whole
-# file exists to prevent, so we ASK the one implementation.
+# RuntimeInstall.state() checks size and mtime to catch main.cpp edits that
+# NATIVE_ID misses. Leave selection to RuntimeInstall. For a fresh status, prove
+# that the unsuffixed destinations are byte copies of ONE packaged pair:
+# both variants can have identical __TEXT and even identical size and mtime.
+check_staged_guests() {
+    local root="$1" c="$CANONICAL/Contents" suffix
+    local rt=Resources/macapk-runtime ex=bin/macapk-elfexec
+    for suffix in "" "-legacy"; do
+        cmp -s "$c/$rt$suffix" "$root/$rt" || continue
+        if has_translator "$c/bin"; then
+            cmp -s "$c/$ex$suffix" "$root/$ex" || continue
+            fresh "shared runtime: $ex$suffix -> $ex"
+        fi
+        fresh "shared runtime: $rt$suffix -> $rt"
+        return 0
+    done
+    stale "shared runtime: staged $rt and $ex do not match a single packaged variant (modern or legacy)"
+    return 1
+}
+
 check_staged_runtime() {
-    local helper="$CANONICAL/Contents/bin/macapk-installhelper" js
+    local helper="$CANONICAL/Contents/bin/macapk-installhelper" js root
     if [ ! -x "$helper" ]; then
         note "no macapk-installhelper in the canonical app -- the SHARED RUNTIME (what installed apps execute) is NOT judged"
         return 0
@@ -726,6 +762,11 @@ check_staged_runtime() {
             stale "the SHARED RUNTIME is STALE ($(printf '%s' "$js" | sed -E 's/.*"summary":"([^"]*)".*/\1/')) -- installed apps are executing an OLDER build than $CANONICAL ships; run scripts/rebuild_and_run.sh"
             return 0 ;;
         *'"stale":"false"'*)
+            if ! root="$(plutil -extract stagedRoot raw -expect string - <<< "$js")" || [ -z "$root" ]; then
+                stale "macapk-installhelper runtime-status did not report a usable stagedRoot"
+                return 0
+            fi
+            check_staged_guests "$root" || return 1
             fresh "shared runtime matches the canonical app ($(printf '%s' "$js" | sed -E 's/.*"buildId":"[^"]*JAVA_ID=([0-9a-f]*).*/JAVA_ID=\1/'))"
             return 0 ;;
     esac

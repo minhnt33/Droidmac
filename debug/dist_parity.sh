@@ -51,11 +51,8 @@ u=$(find "$DIST/Contents" -type f -exec sh -c \
 [ -z "$u" ] && say "  ok" || { say "$u"; rc=1; }
 
 say "== (d) entitlement parity on the binaries that run guest code =="
-for rel in Resources/macapk-runtime bin/macapk-elfexec; do
-  [ -f "$DIST/Contents/$rel" ] || continue
-  "$(dirname "$0")/entitlements_check.sh" "$DIST/Contents/$rel" >/dev/null 2>&1 \
-    && say "  ok   $rel" || { say "  FAIL $rel is missing entitlements"; rc=1; }
-done
+# Use the complete guest list even if both bundles omitted the same image.
+MACAPK_CANONICAL_APP="$DIST" "$(dirname "$0")/entitlements_check.sh" || rc=1
 
 say "== (e) every @rpath dep resolves under a STAGED-ROOT view (the Frameworks trap) =="
 say "  (staging copies only RuntimeInstall.payload + payloadDirs, NOT the whole bundle)"

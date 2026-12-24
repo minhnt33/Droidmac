@@ -8,10 +8,9 @@
 # mic/camera -- with no error at sign time or launch time. Nothing in
 # doctor.sh, staleness.sh or audit_bundle_deps.sh checked entitlements at all.
 #
-# Usage: debug/entitlements_check.sh [path-to-macapk-runtime]
+# Usage: debug/entitlements_check.sh [path-to-binary]
+# Without a path, audit both guest pairs in MACAPK_CANONICAL_APP.
 set -uo pipefail
-BIN="${1:-/Applications/Droidmac.app/Contents/Resources/macapk-runtime}"
-[ -f "$BIN" ] || { echo "FAIL: no such binary: $BIN"; exit 1; }
 REQUIRED=(
   com.apple.security.cs.allow-jit
   com.apple.security.cs.allow-unsigned-executable-memory
@@ -22,23 +21,40 @@ REQUIRED=(
   com.apple.security.personal-information.location
   com.apple.security.device.bluetooth
 )
-GOT=$(codesign -d --entitlements - "$BIN") || {
-  echo "FAIL: cannot read entitlements: $BIN" >&2
-  exit 1
-}
-rc=0
 # AMFI kills hardened ad-hoc binaries carrying this key on macOS 15.8,
 # even if the public toggle is also present. Check both codesign formats.
 PRIVATE_KEY=com.apple.private.custom-x18-abi
-if [[ "$GOT" == *"<key>$PRIVATE_KEY</key>"* || \
-      "$GOT"$'\n' == *"[Key] $PRIVATE_KEY"$'\n'* ]]; then
-  echo "  FORBIDDEN $PRIVATE_KEY"
-  rc=1
+
+check_binary() {
+  local bin="$1" got k rc=0
+  [ -f "$bin" ] || { echo "FAIL: no such binary: $bin"; return 1; }
+  got=$(codesign -d --entitlements - "$bin") || {
+    echo "FAIL: cannot read entitlements: $bin" >&2
+    return 1
+  }
+  if [[ "$got" == *"<key>$PRIVATE_KEY</key>"* || \
+        "$got"$'\n' == *"[Key] $PRIVATE_KEY"$'\n'* ]]; then
+    echo "  FORBIDDEN $PRIVATE_KEY"
+    rc=1
+  fi
+  for k in "${REQUIRED[@]}"; do
+    if grep -q "$k" <<<"$got"; then echo "  ok      $k"
+    else echo "  MISSING $k"; rc=1; fi
+  done
+  [ $rc -eq 0 ] && echo "ENTITLEMENTS OK  ($bin)" \
+    || echo "ENTITLEMENTS INVALID ($bin) -- see debug/entitlements_check.sh header"
+  return "$rc"
+}
+
+if [ -n "${1:-}" ]; then
+  check_binary "$1"
+  exit $?
 fi
-for k in "${REQUIRED[@]}"; do
-  if grep -q "$k" <<<"$GOT"; then echo "  ok      $k"
-  else echo "  MISSING $k"; rc=1; fi
+
+contents="${MACAPK_CANONICAL_APP:-/Applications/Droidmac.app}/Contents"
+rc=0
+for suffix in "" "-legacy"; do
+  check_binary "$contents/Resources/macapk-runtime$suffix" || rc=1
+  check_binary "$contents/bin/macapk-elfexec$suffix" || rc=1
 done
-[ $rc -eq 0 ] && echo "ENTITLEMENTS OK  ($BIN)" \
-  || echo "ENTITLEMENTS INVALID -- see debug/entitlements_check.sh header"
-exit $rc
+exit "$rc"
