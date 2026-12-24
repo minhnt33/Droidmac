@@ -252,6 +252,7 @@ public final class MacApkSkia {
             if (!SurfaceKt._nReadPixelsToPixmap(surface, pixmap, 0, 0)) {
                 throw new IllegalStateException("Skia Metal GPU readback failed");
             }
+            NativeSkiaMetal.notePresent();
             int count = width * height;
             for (int i = 0; i < count; i++) outPixels[i] = sUnsafe.getInt(pixels + i * 4L);
         }

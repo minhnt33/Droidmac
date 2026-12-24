@@ -9,6 +9,8 @@ public final class NativeSkiaMetal {
     public static native void releaseDeviceQueue(long device, long queue);
     public static native String deviceName(long device);
     /** Autorelease pools are thread-affine and must close on the calling thread. */
+    /** Counts one Skia-Metal frame in the runtime's shared frame-time table. */
+    public static native void notePresent();
     public static native long openPool();
     public static native void closePool(long pool);
 }

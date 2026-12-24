@@ -14,6 +14,7 @@
 #ifdef MACAPK_HAS_ANGLE
 
 #include "angle_glue.h"
+#include "frame_stats.h"
 #include "macapk/self_capture.h"
 
 #include <EGL/egl.h>
@@ -984,7 +985,17 @@ void AngleEndFrame() {
         }
         if (fbo_bind != 0) glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)fbo_bind);
     }
+    if (!withheld) macapk::frame_stats::Note(macapk::frame_stats::Source::Gles);
     eglSwapBuffers(g_display, g_surface);
+}
+
+// Entry for present paths that live in another image (the macapk-skia-metal
+// dylib) or in a file this module does not own (the Vulkan acquire tap in
+// cocoa_bridge.mm). `source` is a macapk::frame_stats::Source value.
+extern "C" __attribute__((used, visibility("default")))
+void macapk_frame_stats_note(int source) {
+    if (source < 0 || source >= macapk::frame_stats::kSourceCount) return;
+    macapk::frame_stats::Note(static_cast<macapk::frame_stats::Source>(source));
 }
 
 void AngleFinish() {

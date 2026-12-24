@@ -2,6 +2,7 @@
 #import <Metal/Metal.h>
 #include <jni.h>
 #include <cstdint>
+#include <dlfcn.h>
 
 // Deliberately independent of AppKit/CAMetalLayer. AGSL surfaces are offscreen and
 // may be rendered from the Android UI thread without dispatching to the host main thread.
@@ -54,6 +55,17 @@ Java_com_macapk_graphics_NativeSkiaMetal_deviceName(JNIEnv* env, jclass, jlong d
         NSString* name = [(id<MTLDevice>)(uintptr_t)device name];
         return env->NewStringUTF(name ? name.UTF8String : "unknown");
     }
+}
+
+// One Skia-Metal frame reached the host (the GPU readback that hands pixels to the
+// window path). The shared counter lives in the runtime image (frame_stats.h), so it
+// is resolved by name; a bare-JVM pixel check has no runtime and the call is a no-op.
+extern "C" JNIEXPORT void JNICALL
+Java_com_macapk_graphics_NativeSkiaMetal_notePresent(JNIEnv*, jclass) {
+    typedef void (*NoteFn)(int);
+    static NoteFn note = reinterpret_cast<NoteFn>(dlsym(RTLD_DEFAULT, "macapk_frame_stats_note"));
+    constexpr int kSkiaSource = 2;  // macapk::frame_stats::Source::Skia
+    if (note) note(kSkiaSource);
 }
 
 extern "C" JNIEXPORT jlong JNICALL
