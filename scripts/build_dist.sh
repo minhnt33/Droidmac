@@ -466,7 +466,7 @@ if [ "$DO_DMG" -eq 1 ]; then
     if [ -f "$APP/Contents/Resources/THIRD_PARTY_NOTICES.txt" ]; then
         cp -f "$APP/Contents/Resources/THIRD_PARTY_NOTICES.txt" "$STAGE/THIRD_PARTY_NOTICES.txt"
     fi
-    hdiutil create -volname "Mac.apk" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
+    hdiutil create -volname "Droidmac" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
     if [ -n "$SIGN_IDENTITY" ]; then
         codesign --force --sign "$SIGN_IDENTITY" "$DMG"
         # Only notarize/staple the DMG when we were asked to notarize at all.

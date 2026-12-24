@@ -16,12 +16,12 @@
     <key>CFBundleDisplayName</key>
     <string>Mac.apk</string>
     <!--
-      The bundle is named Mac.apk.app so Finder/Dock show "Mac.apk" (macOS
+      The bundle is named Mac.apk.app so Finder/Dock show "Droidmac" (macOS
       ignores CFBundleDisplayName when it does not match the on-disk bundle
       name). The executable inside stays "MacApk" (dot-free, so `pkill -x
       MacApk` still works), so CFBundleExecutable MUST be set explicitly  -
       otherwise macOS derives the executable name from the bundle name
-      ("Mac.apk") and fails to launch.
+      ("Droidmac") and fails to launch.
     -->
     <key>CFBundleExecutable</key>
     <string>MacApk</string>

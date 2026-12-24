@@ -670,7 +670,7 @@ struct InstallHelperMain {
         it succeeds (or a one-line JSON object with --json).
 
         The runtime-* verbs manage the SHARED runtime under
-        ~/Library/Application Support/Mac.apk/runtime/. runtime-uninstall
+        ~/Library/Application Support/Droidmac/runtime/. runtime-uninstall
         removes ONLY that: the control panel, every installed app, their data
         and the registry are untouched, and the apps work again after
         runtime-install with no reinstall. --remove-all-apps additionally
@@ -711,7 +711,7 @@ struct InstallHelperMain {
         lock. The question is a macOS system alert whose default button
         leaves the current state alone ("Don't Allow" while not allowed,
         "Allow" while allowed); the answer is recorded, signed, in
-        ~/Library/Application Support/Mac.apk/appops/app-ops.json. Only
+        ~/Library/Application Support/Droidmac/appops/app-ops.json. Only
         `--source android` is accepted and --no-ui is refused. Exit codes:
         0 allowed, 3 not allowed, 4 no answer within 5 minutes (nothing
         changed), 5 identity refused or the store could not be written,

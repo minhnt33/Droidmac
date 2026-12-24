@@ -118,7 +118,7 @@ struct MacApkLauncherApp: App {
         // own bundle (Contents/Library/LaunchAgents/org.macapk.system.plist).
         if CommandLine.arguments.contains("--ensure-system-broker") {
             let gms = FileManager.default.homeDirectoryForCurrentUser
-                .appendingPathComponent("Library/Application Support/Mac.apk/use-google-gms")
+                .appendingPathComponent("Library/Application Support/Droidmac/use-google-gms")
             if FileManager.default.fileExists(atPath: gms.path) {
                 let item = SMAppService.agent(plistName: "org.macapk.system.plist")
                 if item.status != .enabled && item.status != .requiresApproval {
@@ -172,7 +172,7 @@ struct MacApkLauncherApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("Mac.apk") {
+        WindowGroup("Droidmac") {
             LauncherView()
                 .environmentObject(model)
                 // Owner, 2026-10-13: about 10% larger than the old 600 x 480.
@@ -495,7 +495,7 @@ final class LaunchModel: ObservableObject {
     /// its display name + icon (from the parsed manifest / extracted
     /// resources). We hand both to the runtime so macOS shows the app's
     /// own icon in the Dock and the app's display name in the window
-    /// title bar, rather than "Mac.apk" / the package name. Empty for
+    /// title bar, rather than "Droidmac" / the package name. Empty for
     /// drag-drop first-launches (no InstalledApp record yet) -- the
     /// runtime falls back to its default Dock + package-name title.
     @Published var appLabel: String = ""
@@ -613,7 +613,7 @@ final class LaunchModel: ObservableObject {
     /// and whether the runtime itself emits its chatty `--verbose`
     /// trace events.
     @Published var fileLogEnabled: Bool = true
-    /// Hidden dev menu. Revealed by tapping the "Mac.apk" title in
+    /// Hidden dev menu. Revealed by tapping the "Droidmac" title in
     /// the header five times. Stays revealed for the rest of the
     /// session (clears on relaunch). When true, the controls row
     /// shows the Force ARM32 + Disable Ads toggles for testing.
@@ -1931,7 +1931,7 @@ final class GmsAccountStore: ObservableObject {
     /// then. Either one being positive is proof; both negative is the nudge case.
     var hasKnownAccount: Bool { !accounts.isEmpty || sentinelSignedIn }
 
-    /// ~/Library/Application Support/Mac.apk/gms/accounts.present -- the same
+    /// ~/Library/Application Support/Droidmac/gms/accounts.present -- the same
     /// path GmsStore.accountSentinelFile() writes. Resolved once; the directory
     /// does not move under a running launcher.
     private static let sentinelURL: URL = {
@@ -1941,7 +1941,7 @@ final class GmsAccountStore: ObservableObject {
                                 appropriateFor: nil, create: false))
             ?? URL(fileURLWithPath: NSHomeDirectory())
                 .appendingPathComponent("Library/Application Support")
-        return base.appendingPathComponent("Mac.apk/gms/accounts.present")
+        return base.appendingPathComponent("Droidmac/gms/accounts.present")
     }()
 
     init() { refreshSentinel() }
@@ -2085,7 +2085,7 @@ struct LauncherView: View {
     // uninstall) share one source of truth. Passed into InstalledAppsView.
     @StateObject private var library = InstalledLibrary()
     @State private var isTargeted: Bool = false
-    // Hidden dev-menu reveal: 5 taps on the "Mac.apk" header title
+    // Hidden dev-menu reveal: 5 taps on the "Droidmac" header title
     // within a 2-second window flips model.devMenuRevealed. The
     // window resets the count if the gap between taps is too long,
     // so a casual click doesn't accidentally accumulate over hours.
@@ -2270,9 +2270,9 @@ struct LauncherView: View {
         ZStack {
             VStack(alignment: .center, spacing: 4) {
                 // Word only, no icon (owner, 2026-10-13). The icon+word group
-                // used to be what was centred, which put "Mac.apk" half an
+                // used to be what was centred, which put "Droidmac" half an
                 // icon right of the tagline and of a centred sheet.
-                Text("Mac.apk")
+                Text("Droidmac")
                     .font(.system(size: 24, weight: .semibold, design: .rounded))
                     .contentShape(Rectangle())
                     .onTapGesture {
@@ -3148,7 +3148,7 @@ struct LauncherView: View {
         // Per extension: the type a file with that extension is given on this
         // Mac (the preferred type for the tag), and who opens it. That is the
         // question a Finder double-click asks, unlike "who opens org.macapk.apk",
-        // which can be answered "Mac.apk" while every .apk opens in Keka.
+        // which can be answered "Droidmac" while every .apk opens in Keka.
         let exts = kSupportedApkExtensions.sorted()
         let me = Bundle.main.bundleURL.resolvingSymlinksInPath()
         var mine = 0
@@ -3533,7 +3533,7 @@ struct LauncherView: View {
             // calls on every launch (AppStubMain.swift), so it is not a new
             // mechanism -- the first-install path was simply the one place that
             // hard-errored instead of using it. Staging is per-user
-            // (~/Library/Application Support/Mac.apk/runtime), needs no root,
+            // (~/Library/Application Support/Droidmac/runtime), needs no root,
             // and is an APFS clone of ~15 files, so doing it inline is cheap.
             //
             // It still refuses to undo a DELIBERATE uninstall: ensureStaged
@@ -4515,7 +4515,7 @@ struct LauncherView: View {
         // Dock icon + window title policy.
         //
         // History: v1.0.128 hid the runtime's own Dock icon so the user
-        // saw only ONE entry ("Mac.apk"); v1.0.339/340 flipped that and
+        // saw only ONE entry ("Droidmac"); v1.0.339/340 flipped that and
         // had the launcher CEDE its Dock (.accessory) so the running app
         // took over the single slot.
         //
@@ -4992,7 +4992,7 @@ struct LauncherView: View {
 // MARK: - Installed Apps library (v1.0.464)
 //
 // "Install" = register an APK in a persistent JSON library at
-// ~/Library/Application Support/Mac.apk/installed_apps.json. Dropping,
+// ~/Library/Application Support/Droidmac/installed_apps.json. Dropping,
 // picking, Open-With'ing, or "Install from folder"-ing an APK runs the
 // runtime in --extract-only mode (unpack manifest + icon + assets, no
 // JVM, no window) and records {package, label, version, apkPath,
@@ -5031,7 +5031,7 @@ extension InstalledApp {
     /// one copy Mac.apk keeps -- there is no retained copy any more), then the
     /// recorded path, then the original the user installed from. Rows written
     /// before the retention removal point `apkPath` into the deleted
-    /// Application Support/Mac.apk/apks/, so without this preference every
+    /// Application Support/Droidmac/apks/, so without this preference every
     /// such row would badge "APK missing" while its app launches fine.
     var resolvedApkPath: String? {
         ApkRetention.apkCandidates(for: asRecord())
@@ -5351,7 +5351,7 @@ final class InstalledLibrary: ObservableObject {
                                 appropriateFor: nil, create: true))
             ?? URL(fileURLWithPath: NSHomeDirectory())
                 .appendingPathComponent("Library/Application Support")
-        let dir = base.appendingPathComponent("Mac.apk", isDirectory: true)
+        let dir = base.appendingPathComponent("Droidmac", isDirectory: true)
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("installed_apps.json")
     }()
@@ -5486,7 +5486,7 @@ final class InstalledLibrary: ObservableObject {
     /// with its retained APK.
     var removedApps: [InstalledApp] { apps.filter { $0.state == AppState.removed } }
 
-    /// Set once the legacy Application Support/Mac.apk/apks/ purge has run in
+    /// Set once the legacy Application Support/Droidmac/apks/ purge has run in
     /// this process; see reconcile().
     private static var purgedLegacyApks = false
     private static var refreshedPurposeStrings = false
@@ -5511,7 +5511,7 @@ final class InstalledLibrary: ObservableObject {
     /// purge at the top.)
     func reconcile() {
         let fm = FileManager.default
-        // One-time per process: empty the legacy Application Support/Mac.apk/
+        // One-time per process: empty the legacy Application Support/Droidmac/
         // apks/ directory. Nothing writes it any more (owner: no APK copies,
         // ever) and every row resolves its APK through the bundle first, so
         // the copies there are dead weight -- measured 3.9 GB on this machine

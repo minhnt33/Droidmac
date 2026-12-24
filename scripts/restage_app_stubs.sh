@@ -60,7 +60,7 @@ fi
 WANT="$(md5 -q "$TEMPLATE")"
 echo "==> Stub template: $TEMPLATE ($WANT)"
 
-REG="$HOME/Library/Application Support/Mac.apk/installed_apps.json"
+REG="$HOME/Library/Application Support/Droidmac/installed_apps.json"
 if [ ! -f "$REG" ]; then
     echo "    no installed-apps registry at $REG; nothing to restage."
     exit 0

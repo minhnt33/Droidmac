@@ -17,7 +17,7 @@
 #
 # WHY A BUILD CANNOT DO THIS: an installed app's Contents/MacOS/<exec> is a
 # SYMLINK to
-#     ~/Library/Application Support/Mac.apk/runtime/Resources/macapk-runtime
+#     ~/Library/Application Support/Droidmac/runtime/Resources/macapk-runtime
 # (RuntimeInstall.stagedRoot), never to anything in this repo and never to the
 # copy inside Mac.apk.app. runtime/scripts/build.sh does not stage it directly,
 # so it has no business deciding what the machine's ONE shared runtime is.

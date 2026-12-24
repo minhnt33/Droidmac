@@ -663,7 +663,7 @@ if [ "$PROMOTE" -eq 1 ]; then
         # STAGE THE SHARED RUNTIME TOO. Promoting without this leaves the
         # canonical app fresh while every INSTALLED app keeps executing the
         # previous build, because an app's Contents/MacOS/<exec> symlinks into
-        # ~/Library/Application Support/Mac.apk/runtime, not into this bundle.
+        # ~/Library/Application Support/Droidmac/runtime, not into this bundle.
         # That split was hit twice on 2026-08-19: staleness.sh reported it
         # correctly both times and nothing acted on it, which is how "newest
         # version always wins" quietly stops being true. Same one

@@ -4,7 +4,7 @@
 // WHY A SEPARATE APP. macOS shows its Location Services prompt only for a
 // process whose executable IS an app bundle's CFBundleExecutable. The runtime
 // is not one: an installed app's stub execs the SHARED runtime through a
-// symlink, and the real binary lives in ~/Library/Application Support/Mac.apk/
+// symlink, and the real binary lives in ~/Library/Application Support/Droidmac/
 // runtime. CoreLocationAgent logged, for every request the runtime made:
 //   Getting bundleRecord failed ... "This process is not the executable of a bundle."
 //   client bundle is NULL. Skip showing AuthPrompt

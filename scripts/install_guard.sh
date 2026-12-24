@@ -2,7 +2,7 @@
 # scripts/install_guard.sh -- the ONE gate in front of everything that writes the
 # machine's INSTALLED Mac.apk: the canonical app (/Applications/Mac.apk.app, or
 # MACAPK_CANONICAL_APP), the shared staged runtime every installed app executes
-# (~/Library/Application Support/Mac.apk/runtime), and the per-app stubs.
+# (~/Library/Application Support/Droidmac/runtime), and the per-app stubs.
 #
 # WHY (2026-10-07). Several sessions build in their own clones of this repo at
 # once. At 02:41 UTC one of them ran runtime/scripts/build.sh in a clone sitting

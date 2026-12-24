@@ -121,7 +121,7 @@ final class UpdateChecker: ObservableObject {
                              timeoutInterval: 15)
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         // GitHub rejects API requests with no User-Agent.
-        req.setValue("Mac.apk/\(displayVersion)", forHTTPHeaderField: "User-Agent")
+        req.setValue("Droidmac/\(displayVersion)", forHTTPHeaderField: "User-Agent")
         let baked = bakedRelease
         Task {
             let result: State

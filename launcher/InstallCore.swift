@@ -240,7 +240,7 @@ public enum Paths {
                                 appropriateFor: nil, create: true))
             ?? URL(fileURLWithPath: NSHomeDirectory())
                 .appendingPathComponent("Library/Application Support")
-        return base.appendingPathComponent("Mac.apk", isDirectory: true)
+        return base.appendingPathComponent("Droidmac", isDirectory: true)
     }()
 
     /// The registry. Same path the launcher has always used, so an existing
@@ -436,7 +436,7 @@ public enum Paths {
 /// in the run log). That is load-bearing twice over: the real path has a space
 /// ("Application Support"), which breaks guests that read their APK path out of
 /// a jar URL (BundleGenerator.apkSafeDirName); and the folder is "MacApk", not
-/// under "Mac.apk", because the runtime canonicalises some paths
+/// under "Droidmac", because the runtime canonicalises some paths
 /// (AppClassLoader's dylib getCanonicalPath) and a ".apk" substring breaks guests
 /// that split a path at it (apk_unpacker.cpp ResolveAndroidRootDir).
 ///
@@ -2225,7 +2225,7 @@ public final class RegistryStore: @unchecked Sendable {
 // MARK: - APK retention (section 4.2)
 
 /// Formerly kept a SECOND copy of every installed APK under Application
-/// Support/Mac.apk/apks/. That copy is gone for good.
+/// Support/Droidmac/apks/. That copy is gone for good.
 ///
 /// Owner, 2026-08-12: "we should be deleting the apk after it is installed ...
 /// Once the app is installed the original apk shouldnt be needed." And on
@@ -3388,7 +3388,7 @@ public enum InPlaceRecovery {
 /// it is hoarded, and a dialog promising "kept" was false either way. This type
 /// owns BOTH halves so they cannot drift apart again.
 ///
-/// The store is `~/Library/Application Support/Mac.apk/kept-data/<dirName>/`,
+/// The store is `~/Library/Application Support/Droidmac/kept-data/<dirName>/`,
 /// which is the app's data dir moved verbatim -- including its own `meta.json`.
 /// That file is the identity: no sidecar is written, so there is nothing that
 /// can desync from the tree it describes.
@@ -5471,7 +5471,7 @@ private extension InstallOutcome {
 /// Uninstall change nothing a user can observe -- apps keep launching and the
 /// button looks broken. So the runtime is now STAGED at
 ///
-///     ~/Library/Application Support/Mac.apk/runtime/
+///     ~/Library/Application Support/Droidmac/runtime/
 ///
 /// whose layout deliberately MIRRORS the bundle's `Contents/`, because the
 /// runtime resolves its own dependencies by relative path and those paths are
@@ -5681,7 +5681,7 @@ public enum RuntimeInstall {
         // jre/, so the stub died before reaching the runtime at all:
         //
         //   dyld: Library not loaded: @rpath/libjvm.dylib
-        //     tried: .../Mac.apk/runtime/Resources/libjvm.dylib (no such file)
+        //     tried: .../Droidmac/runtime/Resources/libjvm.dylib (no such file)
         //
         // Launching the same app from the control panel kept working, because
         // that path runs the IN-BUNDLE binary next to the real jre/. Two

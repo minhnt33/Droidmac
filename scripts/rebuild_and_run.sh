@@ -128,7 +128,7 @@ pkill -x macapk-runtime 2>/dev/null || true
 # the OLD runtime through it. Match those by what their executable link points
 # at. MACAPK_STAGED_RUNTIME_DIR exists only so the installguard gate can aim
 # this at a scratch runtime instead of the machine's.
-STAGED_RT="${MACAPK_STAGED_RUNTIME_DIR:-$HOME/Library/Application Support/Mac.apk/runtime}"
+STAGED_RT="${MACAPK_STAGED_RUNTIME_DIR:-$HOME/Library/Application Support/Droidmac/runtime}"
 for pid in $(pgrep -f -- '--android-root' 2>/dev/null || true); do
     exe="$(ps -o comm= -p "$pid" 2>/dev/null || true)"
     case "$exe" in */Contents/MacOS/.*) ;; *) continue ;; esac
@@ -309,7 +309,7 @@ else
 
     # ---- Stage the SHARED RUNTIME (the copy installed apps execute) -------
     #
-    # An installed app executes ~/Library/Application Support/Mac.apk/runtime,
+    # An installed app executes ~/Library/Application Support/Droidmac/runtime,
     # NOT anything in this repo and NOT the copy inside Mac.apk.app, so a
     # promote that skips this leaves every installed app on the previous
     # build. Whoever promotes, stages.

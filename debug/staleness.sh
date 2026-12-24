@@ -28,7 +28,7 @@
 #                           copy of the stub at Contents/MacOS/<exec>; compared
 #                           to the canonical template BY CONTENT
 #   6. SHARED RUNTIME       the copy installed apps actually EXECUTE, at
-#                           ~/Library/Application Support/Mac.apk/runtime --
+#                           ~/Library/Application Support/Droidmac/runtime --
 #                           asked of macapk-installhelper, never recomputed here
 #   7. PER-APP CACHES       cached classes.jar carrying a JAVA_ID that no
 #                           longer matches (third field of .source-mtime),
@@ -686,7 +686,7 @@ check_app_stubs() {
 
 # ---- 6. the SHARED RUNTIME (the copy installed apps actually EXECUTE) -------
 # An installed app's Contents/MacOS/<exec> is a symlink into
-# ~/Library/Application Support/Mac.apk/runtime (RuntimeInstall.stagedRoot) --
+# ~/Library/Application Support/Droidmac/runtime (RuntimeInstall.stagedRoot) --
 # never into this repo and never into Mac.apk.app. MEASURED 2026-08-19: nothing
 # on any build path wrote that root; its only automatic refresh was a guest app
 # launching. v1.0.998 was promoted at ~00:44 and the staged root still held

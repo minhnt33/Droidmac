@@ -83,7 +83,7 @@ source, put it in Contents/Resources/jre/lib/ under the same file name, and
 re-sign the app (replacing a file invalidates Mac.apk's Developer ID
 signature). Mac.apk's runtime is signed with library validation disabled, so
 it loads a substituted library. Mac.apk copies its runtime, including these
-files, to ~/Library/Application Support/Mac.apk/runtime/ when an app next
+files, to ~/Library/Application Support/Droidmac/runtime/ when an app next
 starts after Mac.apk changes.
 
 HDR

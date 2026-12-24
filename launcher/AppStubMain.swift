@@ -58,7 +58,7 @@ private func stubLog(_ msg: String) {
 /// program that asks: the CFBundleName embedded in that program, else its
 /// file name. Only a bundle's own executable gets the bundle's name (and
 /// icon). Every app runs the one shared macapk-runtime, whose embedded name is
-/// "Mac.apk", so every app's prompt read "Mac.apk is trying to ...", and the
+/// "Droidmac", so every app's prompt read "Mac.apk is trying to ...", and the
 /// user could not tell which app wanted their fingerprint. This stub IS the
 /// app's bundle executable, so its prompt names the app that is asking, as
 /// Android's does. Measured 2026-11-13 with five probe bundles: a program run
@@ -191,7 +191,7 @@ private let kRunLogArchiveMaxBytes = 4 * 1024 * 1024
 ///
 /// The repo probe requires a sibling `VERSION` file AND a `runtime/` directory,
 /// not merely the presence of a `logs/` subdir. That is not belt-and-braces:
-/// the staged runtime lives at ~/Library/Application Support/Mac.apk/runtime/,
+/// the staged runtime lives at ~/Library/Application Support/Droidmac/runtime/,
 /// and a bare `logs/` existence test walks up to ~/Library and matches
 /// ~/Library/Logs -- the filesystem is case-insensitive, so `logs` == `Logs`.
 private func runLogDirectory(runtime: URL) -> URL {
@@ -683,7 +683,7 @@ struct AppStubMain {
         //
         //    ⚠ CONTRACT CHANGED 2026-08-12 (Runtime Install/Uninstall). We
         //    exec the STAGED runtime under
-        //        ~/Library/Application Support/Mac.apk/runtime/
+        //        ~/Library/Application Support/Droidmac/runtime/
         //    and NEVER the copy inside Mac.apk.app, even though one is still
         //    shipped there. That is not a preference, it is the feature: the
         //    owner asked for an Uninstall button that removes the shared
@@ -1223,7 +1223,7 @@ struct AppStubMain {
         //    resolution walks up from _NSGetExecutablePath()'s raw invoked
         //    path looking for Contents/Info.plist. The shared runtime lives
         //    OUTSIDE any .app bundle
-        //    (~/Library/Application Support/Mac.apk/runtime/Resources/), so
+        //    (~/Library/Application Support/Droidmac/runtime/Resources/), so
         //    that walk finds nothing and every one of those APIs falls back
         //    to the bare executable name, "macapk-runtime" -- reproduced
         //    directly: lsappinfo/NSRunningApplication read "macapk-runtime"
@@ -1471,7 +1471,7 @@ enum SystemBrokerCheck {
 
     static var switchOn: Bool {
         let f = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/Mac.apk/use-google-gms")
+            .appendingPathComponent("Library/Application Support/Droidmac/use-google-gms")
         return FileManager.default.fileExists(atPath: f.path)
     }
 
