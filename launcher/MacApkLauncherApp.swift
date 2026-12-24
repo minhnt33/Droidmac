@@ -1,11 +1,11 @@
 // MacApkLauncherApp.swift
 //
-// Mac.apk launcher - a real Mac app you open by double-clicking.
+// Droidmac launcher - a real Mac app you open by double-clicking.
 //
 // What the user does:
 //   1. Build it once with scripts/build_launcher.sh (or open
-//      build/MacApk.app from a release tarball).
-//   2. Double-click MacApk.app from Finder or the Dock.
+//      build/Droidmac.app from a release tarball).
+//   2. Double-click Droidmac.app from Finder or the Dock.
 //   3. Drag an APK onto the window, or click Browse to pick one.
 //   4. Toggle Verbose if they want a live log panel inside the app.
 //   5. Click Launch.
@@ -151,14 +151,14 @@ struct MacApkLauncherApp: App {
         DispatchQueue.main.async { HelpMenuRemover.install() }
     }
 
-    /// Come forward once the first window exists, if launching left Mac.apk
+    /// Come forward once the first window exists, if launching left Droidmac
     /// behind. AppKit asks to make the app frontmost while it finishes
     /// launching, before SwiftUI has made the window, and the window server
     /// refuses an app that "presents 0 windows" (system log, 2026-11-14:
     /// "CPS: The requested process (pid = 6873) presents 0 windows, is not a
     /// UI element and is frontable"). Normally the window follows within the
     /// same moment; on the first launch after an install or update, while
-    /// macOS checks the new program, it came two seconds later, and Mac.apk
+    /// macOS checks the new program, it came two seconds later, and Droidmac
     /// opened behind the app the user launched it from, last in Command-Tab,
     /// until a second launch (owner, 2026-11-14). Only within ten seconds of
     /// launch and only when nothing else became active by the user's hand:
@@ -185,7 +185,7 @@ struct MacApkLauncherApp: App {
                 // to it -- same process, so install.log showed one pid and a
                 // second window. Preferring "*" here routes the event to the
                 // window that already exists. SwiftUI still creates one when
-                // none exists (Mac.apk running with its window closed), and
+                // none exists (Droidmac running with its window closed), and
                 // onOpenURL below hides that one.
                 .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
                 .onAppear {
@@ -193,7 +193,7 @@ struct MacApkLauncherApp: App {
                     activateWhenFirstWindowAppears()
                 }
                 // onOpenURL fires when the user opens an .apk via Finder's
-                // "Open With > Mac.apk" or by dropping it on the Dock icon.
+                // "Open With > Droidmac" or by dropping it on the Dock icon.
                 // The URL is a file://, so we extract the path and stash it.
                 .onOpenURL { url in
                     if url.isFileURL && kSupportedApkExtensions.contains(
@@ -220,10 +220,10 @@ struct MacApkLauncherApp: App {
                             model.launchedForOpen = true
                             NSApp.hide(nil)
                         } else if Date().timeIntervalSince(model.windowAppearedAt) < 2 {
-                            // Mac.apk was already running with no window, so
+                            // Droidmac was already running with no window, so
                             // SwiftUI made one just to receive this event.
                             // Keep the install silent: hide it rather than
-                            // quit, since the user had Mac.apk running.
+                            // quit, since the user had Droidmac running.
                             InstallLog.write("[gui] open event created a window; hiding it")
                             NSApp.hide(nil)
                         }
@@ -236,7 +236,7 @@ struct MacApkLauncherApp: App {
         // for a launcher and just confuse users when they trigger nothing.
         .commands {
             CommandGroup(replacing: .newItem) { }
-            // Mac.apk > Check for Updates..., the standard macOS spot (right
+            // Droidmac > Check for Updates..., the standard macOS spot (right
             // under About). Same checker as the glowing button in the panel.
             CommandGroup(after: .appInfo) {
                 Button(updates.menuTitle) {
@@ -244,7 +244,7 @@ struct MacApkLauncherApp: App {
                 }
                 .disabled(updates.isChecking)
             }
-            // Owner, 2026-10-13: no Help menu. Mac.apk ships no help book, so
+            // Owner, 2026-10-13: no Help menu. Droidmac ships no help book, so
             // its only item opened a "Help isn't available" dialog. This empties
             // the menu; HelpMenuRemover takes the empty menu off the bar.
             CommandGroup(replacing: .help) { }
@@ -539,8 +539,8 @@ final class LaunchModel: ObservableObject {
     /// app the user has selected in the grid. Drives the tile highlight
     /// and is the app the Launch button runs. Empty = nothing selected.
     @Published var selectedAppId: String = ""
-    /// When this process started. Used to tell "the user launched Mac.apk"
-    /// from "Finder launched Mac.apk in order to hand it an APK": an open
+    /// When this process started. Used to tell "the user launched Droidmac"
+    /// from "Finder launched Droidmac in order to hand it an APK": an open
     /// event that arrives within seconds of launch is the latter.
     let launchedAt = Date()
     /// When a launcher window last appeared. An open event that lands right
@@ -553,7 +553,7 @@ final class LaunchModel: ObservableObject {
     var launchedForOpen = false
 
     /// v1.0.464: paths stashed by the App-level onOpenURL handler (Finder
-    /// double-click / "Open With > Mac.apk" / Dock drop) for the
+    /// double-click / "Open With > Droidmac" / Dock drop) for the
     /// LauncherView to pick up and INSTALL (not run). LauncherView observes
     /// this via .onChange, drains it, and routes it through the install
     /// funnel, which confirms with the user first.
@@ -571,7 +571,7 @@ final class LaunchModel: ObservableObject {
     /// example -- cocos2d-x sets the orientation at runtime, not in
     /// the manifest).
     @Published var selectedOrientation: LauncherOrientation = .auto
-    /// User-visible path where Mac.apk mirrors Android's filesystem
+    /// User-visible path where Droidmac mirrors Android's filesystem
     /// for the running app (`<root>/data/data/<pkg>/foo.png` etc.).
     /// We always pin the trailing component to `android` so picking
     /// "~/Documents" lands files at "~/Documents/android/data/..."
@@ -765,7 +765,7 @@ final class LaunchModel: ObservableObject {
 
     /// Resolve the directory the repo keeps logs in. Walks up from the
     /// launcher bundle the same way runtimePath() does: <project>/build/
-    /// MacApk.app, so two parents up gets to the project root that
+    /// Droidmac.app, so two parents up gets to the project root that
     /// contains `logs/`. If we can't find a project root (e.g. the .app
     /// was copied to /Applications), fall back to
     /// ~/Library/Logs/macapk/ so logs never end up in /tmp again.
@@ -807,7 +807,7 @@ final class LaunchModel: ObservableObject {
     ///   3. If we couldn't find the runtime at all, return the
     ///      Library/Caches fallback so the env var is still valid.
     /// v1.0.130: returns the user-visible `~/Documents/android/` root
-    /// (or whatever the user set). All Mac.apk caches & per-app data
+    /// (or whatever the user set). All Droidmac caches & per-app data
     /// land under this dir so the user can manage / delete everything
     /// from one Finder location. Mirrors SetupAndroidRootEx's contract:
     /// expand `~`, force the trailing `/android` segment if missing,
@@ -1080,7 +1080,7 @@ final class LaunchModel: ObservableObject {
     }
 
     /// Pull the ABI list out of the runtime's warning line, which reads
-    /// `[macapk] APK ships NO usable ABI (has: x86, x86_64) -- Mac.apk ...`.
+    /// `[macapk] APK ships NO usable ABI (has: x86, x86_64) -- Droidmac ...`.
     /// Returns "" if the parenthetical is not where we expect it, in which
     /// case the banner falls back to its generic wording. Shared with the
     /// install path, which scans the extractor's captured output for the
@@ -1636,7 +1636,7 @@ struct EnvEditor: View {
 
 // MARK: - Google account plumbing (v1.0.1171)
 //
-// Mac.apk's Play Services layer (runtime/java/com/macapk/gms/) needs a
+// Droidmac's Play Services layer (runtime/java/com/macapk/gms/) needs a
 // signed-in Google account before it can answer a Play licence check the way
 // a real device does. Until now the only way to add one was a shell command,
 // which is not something a user of a Mac app should ever have to run.
@@ -1807,20 +1807,20 @@ enum GmsCLI {
     /// can debug from a screenshot of this panel.
     private static func diagnostic(_ a: Answer, verb: String) -> String {
         let tail = lines(a.text).last { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-        let base = "The Mac.apk runtime could not \(verb) (exit \(a.status))."
+        let base = "The Droidmac runtime could not \(verb) (exit \(a.status))."
         guard let t = tail, !t.isEmpty else { return base }
         return base + " Last output: " + t
     }
 
     private static func timeoutMessage(_ verb: String) -> String {
-        "The Mac.apk runtime did not \(verb) within \(Int(kLocalTimeout)) seconds."
+        "The Droidmac runtime did not \(verb) within \(Int(kLocalTimeout)) seconds."
     }
 
     /// The signed-in accounts. Zero of them is a normal, successful answer.
     static func accounts(runtimePath: String) -> Result<[GmsAccount], GmsError> {
         let a = run(runtimePath, ["accounts"], timeout: kLocalTimeout)
         if let e = a.launchError {
-            return .failure(GmsError(message: "Could not start the Mac.apk runtime: \(e)"))
+            return .failure(GmsError(message: "Could not start the Droidmac runtime: \(e)"))
         }
         if a.timedOut { return .failure(GmsError(message: timeoutMessage("answer"))) }
         guard a.status == 0 else {
@@ -1844,7 +1844,7 @@ enum GmsCLI {
         // here would close Google's window out from under them.
         let a = run(runtimePath, ["signin-window"], timeout: nil, onStarted: onStarted)
         if let e = a.launchError {
-            return .failed("Could not start the Mac.apk runtime: \(e)")
+            return .failed("Could not start the Droidmac runtime: \(e)")
         }
         if a.status == kCancelled { return .cancelled }
         // ERROR is checked before the exit status because it is the only place
@@ -1875,7 +1875,7 @@ enum GmsCLI {
     static func signOut(email: String, runtimePath: String) -> Result<Void, GmsError> {
         let a = run(runtimePath, ["signout", email], timeout: kLocalTimeout)
         if let e = a.launchError {
-            return .failure(GmsError(message: "Could not start the Mac.apk runtime: \(e)"))
+            return .failure(GmsError(message: "Could not start the Droidmac runtime: \(e)"))
         }
         if a.timedOut { return .failure(GmsError(message: timeoutMessage("sign out"))) }
         guard a.status == 0 else {
@@ -1887,7 +1887,7 @@ enum GmsCLI {
     /// `--gms status`, verbatim. Diagnostic only; never parsed.
     static func statusDump(runtimePath: String) -> String {
         let a = run(runtimePath, ["status"], timeout: kLocalTimeout)
-        if let e = a.launchError { return "Could not start the Mac.apk runtime: \(e)" }
+        if let e = a.launchError { return "Could not start the Droidmac runtime: \(e)" }
         if a.timedOut { return timeoutMessage("answer") }
         let trimmed = a.text.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty { return "The runtime printed nothing (exit \(a.status))." }
@@ -1966,7 +1966,7 @@ final class GmsAccountStore: ObservableObject {
     /// Same failure the header's "runtime not found" badge reports, worded for
     /// someone who came here to add an account rather than to build anything.
     private static let kNoRuntime =
-        "Mac.apk cannot find its runtime, so it cannot manage accounts. "
+        "Droidmac cannot find its runtime, so it cannot manage accounts. "
         + "Install the runtime from the control at the top left of the main "
         + "window, or build it with runtime/scripts/build.sh."
 
@@ -2110,7 +2110,7 @@ struct LauncherView: View {
     /// Which app currently opens .apk and friends, as a one-line summary.
     @State private var defaultHandlerSummary: String = "Checking…"
     @State private var settingDefaultHandler: Bool = false
-    /// True when Mac.apk opens every supported extension; drives the green
+    /// True when Droidmac opens every supported extension; drives the green
     /// "Default" check that replaces the Make Default button.
     @State private var macApkIsDefaultHandler: Bool = false
     /// The visible result of the LAST Make Default click, shown on the row
@@ -2223,7 +2223,7 @@ struct LauncherView: View {
         .onChange(of: model.pendingInstallPaths) { _, _ in
             drainPendingInstalls()
         }
-        // A window SwiftUI creates to deliver an open event (Mac.apk running
+        // A window SwiftUI creates to deliver an open event (Droidmac running
         // with its window closed) gets the URL appended before this view's
         // onChange is watching, so that first value is never a "change".
         // Drain on appear too, or that install silently never starts.
@@ -2441,7 +2441,7 @@ struct LauncherView: View {
                     .disabled(runtimeBusy || !runtimeState.sourceAvailable)
                     .help(runtimeState.sourceAvailable
                           ? "Stage the shared runtime into \(RuntimeInstall.stagedRoot.path). Installed apps are not touched."
-                          : "Mac.apk.app carries no runtime payload to install from. Rebuild with runtime/scripts/build.sh.")
+                          : "Droidmac.app carries no runtime payload to install from. Rebuild with runtime/scripts/build.sh.")
                 Button("Uninstall…") { confirmUninstallRuntime() }
                     .disabled(runtimeBusy || !runtimeState.installed)
                     .help("Remove the shared runtime. Your Android apps and their data stay installed, but cannot launch until you reinstall it.")
@@ -2466,7 +2466,7 @@ struct LauncherView: View {
     /// width. Glows amber when the launch check found a newer GitHub release
     /// than the one baked into this build. Amber rather than red: red already
     /// means "runtime missing" in this corner, and a waiting update is not a
-    /// failure. The same check lives in the menu bar (Mac.apk > Check for
+    /// failure. The same check lives in the menu bar (Droidmac > Check for
     /// Updates...).
     private var updateButton: some View {
         let glowing = updates.updateAvailable
@@ -2507,13 +2507,13 @@ struct LauncherView: View {
     private var updateHelpText: String {
         switch updates.state {
         case .available(let tag, _):
-            return "Mac.apk \(tag) is available (you have v\(updates.displayVersion)). Click to go to the releases page."
+            return "Droidmac \(tag) is available (you have v\(updates.displayVersion)). Click to go to the releases page."
         case .checking:
-            return "Checking GitHub for a newer Mac.apk release…"
+            return "Checking GitHub for a newer Droidmac release…"
         default:
             return updates.bakedRelease == nil
                 ? "Development build: update checks only run on published releases."
-                : "Check GitHub for a newer Mac.apk release."
+                : "Check GitHub for a newer Droidmac release."
         }
     }
 
@@ -2540,7 +2540,7 @@ struct LauncherView: View {
         s += (runtimeState.stagedBuildId ?? "no build-id.txt") + "\n"
         s += "launcher build \(BuildInfo.id)"
         if runtimeState.isStale {
-            s += "\n\nThis is NOT what Mac.apk.app currently ships"
+            s += "\n\nThis is NOT what Droidmac.app currently ships"
             if !runtimeState.missingPayloadDirs.isEmpty {
                 s += " (missing " + runtimeState.missingPayloadDirs.joined(separator: ", ") + ")"
             }
@@ -2568,7 +2568,7 @@ struct LauncherView: View {
     private func refreshRuntimeState() {
         runtimeState = RuntimeInstall.state()
         // Once per control-panel session: bring every installed app's stub
-        // up to this Mac.apk's template (v1.0.1592, StubRefresh). A stub from
+        // up to this Droidmac's template (v1.0.1592, StubRefresh). A stub from
         // before v1.0.1592 cannot refresh itself on launch, and an app the
         // user never launches would otherwise keep its old stub forever. Off
         // the main thread: it hashes one ~700 KB file per installed app.
@@ -2581,7 +2581,7 @@ struct LauncherView: View {
 
     private func installRuntime() {
         runtimeBusy = true
-        model.status = "Installing the Mac.apk runtime…"
+        model.status = "Installing the Droidmac runtime…"
         model.statusKind = .info
         // Off the main thread: staging is ~15 files and an APFS clone, fast,
         // but it is still file IO and a beachballed control panel during an
@@ -2638,7 +2638,7 @@ struct LauncherView: View {
         let sizeStr = ByteCountFormatter.string(fromByteCount: appBytes, countStyle: .file)
 
         let alert = NSAlert()
-        alert.messageText = "Uninstall the Mac.apk runtime?"
+        alert.messageText = "Uninstall the Droidmac runtime?"
         // The reassurance IS the point of separating the two actions. A bare
         // "your apps will be inoperable" reads like they are being broken
         // permanently, which is exactly what this design avoids.
@@ -2847,7 +2847,7 @@ struct LauncherView: View {
             Divider()
             Form {
                 // The Display section (Screen size + Orientation) moved to
-                // Advanced (dev menu) 2026-10-04, Mac.apk-Releases issue 1
+                // Advanced (dev menu) 2026-10-04, upstream issue 1
                 // ("the Screen size setting fails to save"). Neither picker
                 // ever reached an INSTALLED app: AppStubMain.swift launches the
                 // runtime with only --apk and --android-root, so both applied
@@ -2860,7 +2860,7 @@ struct LauncherView: View {
                 Section("File types") {
                     HStack(alignment: .firstTextBaseline) {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("Open Android app files with Mac.apk")
+                            Text("Open Android app files with Droidmac")
                             Text(defaultHandlerSummary)
                                 .font(.caption)
                                 .foregroundColor(.secondary)
@@ -2876,7 +2876,7 @@ struct LauncherView: View {
                         } else if macApkIsDefaultHandler {
                             Label("Default", systemImage: "checkmark.circle.fill")
                                 .foregroundColor(.green)
-                                .help("Mac.apk opens .apk, .apkm, .xapk, .apks and .apkx files.")
+                                .help("Droidmac opens .apk, .apkm, .xapk, .apks and .apkx files.")
                         } else {
                             Button("Make Default") { makeDefaultHandler() }
                         }
@@ -2935,7 +2935,7 @@ struct LauncherView: View {
                 // Owner, 2026-10-30: "a toggle inside the settings ... use google
                 // gms". The REAL Google Play services, Services Framework and Play
                 // Store, installed by the user, each run as their own app process
-                // and other apps reach them through the Mac.apk system broker
+                // and other apps reach them through the Droidmac system broker
                 // (docs/cross-process-binder-over-mach_2026-10-30.md). The runtime
                 // reads this from a file (SystemClient.useGoogleGmsFile), like the
                 // folders switch above, because a Dock-launched app gets no
@@ -2943,7 +2943,7 @@ struct LauncherView: View {
                 Section("Google services") {
                     Toggle("Use Google GMS", isOn: googleGmsBinding)
                     Text("Lets your Android apps use the real Google Play services. You "
-                       + "install three Google apps in Mac.apk yourself, pulled from an "
+                       + "install three Google apps in Droidmac yourself, pulled from an "
                        + "Android emulator: Google Play services, Google Services "
                        + "Framework and the Google Play Store. Each runs as its own app "
                        + "in the background, but only while an Android app is open: about "
@@ -2952,7 +2952,7 @@ struct LauncherView: View {
                        + "closed get no push notifications (Google holds them until you "
                        + "open an app), and Google's own background sync pauses. "
                        + "Takes effect the next time each app opens. "
-                       + "See \"Google Play services\" in the Mac.apk wiki for the steps.")
+                       + "See \"Google Play services\" in the Droidmac wiki for the steps.")
                         .font(.caption)
                         .foregroundColor(.secondary)
                     HStack {
@@ -3099,13 +3099,13 @@ struct LauncherView: View {
     // this is completion-based and why the summary is re-read afterwards
     // rather than assumed.
 
-    // ⚠ WHICH TYPES (fixed 2026-10-04, Mac.apk-Releases issue 1). This used to
+    // ⚠ WHICH TYPES (fixed 2026-10-04, upstream issue 1). This used to
     // set the default for our OWN five UTIs only. On a Mac where another app
     // declares a type for the .apk extension, LaunchServices can make THAT
     // type canonical for the extension (measured: org.polyrun.apk on the dev
     // machine), so a double-clicked .apk carries the foreign UTI and our
     // default for com.droidmac.apk is never consulted. Reported on macOS 27: the
-    // files kept opening in Keka and Mac.apk was missing from Open With, which
+    // files kept opening in Keka and Droidmac was missing from Open With, which
     // is only possible when the file's type is not one we declare. The button reported success and nothing changed, while Get
     // Info > "Change All..." (which sets the default for the file's REAL type)
     // worked. So the list below adds every type each extension resolves to on
@@ -3142,7 +3142,7 @@ struct LauncherView: View {
     }
 
     /// Re-reads who opens each extension, updates the summary line and the
-    /// Default check, and returns how many extensions Mac.apk opens.
+    /// Default check, and returns how many extensions Droidmac opens.
     @discardableResult
     private func refreshDefaultHandlerSummary() -> (mine: Int, total: Int) {
         // Per extension: the type a file with that extension is given on this
@@ -3164,14 +3164,14 @@ struct LauncherView: View {
         }
         macApkIsDefaultHandler = (mine == exts.count)
         if mine == exts.count {
-            defaultHandlerSummary = "Mac.apk opens all \(exts.count) file types."
+            defaultHandlerSummary = "Droidmac opens all \(exts.count) file types."
         } else if mine == 0 {
             let who = others.sorted().joined(separator: ", ")
             defaultHandlerSummary = who.isEmpty
                 ? "No app currently opens these files."
                 : "Currently opened by \(who)."
         } else {
-            defaultHandlerSummary = "Mac.apk opens \(mine) of \(exts.count) file types."
+            defaultHandlerSummary = "Droidmac opens \(mine) of \(exts.count) file types."
         }
         return (mine, exts.count)
     }
@@ -3190,7 +3190,7 @@ struct LauncherView: View {
         }
         let types = handledContentTypes
         guard !types.isEmpty else {
-            defaultHandlerFeedback = "macOS has not registered Mac.apk's file types yet."
+            defaultHandlerFeedback = "macOS has not registered Droidmac's file types yet."
             defaultHandlerFeedbackOK = false
             return
         }
@@ -3212,7 +3212,7 @@ struct LauncherView: View {
         // The verdict is what LaunchServices reports AFTERWARDS, per
         // extension, not whether the calls returned an error. A clean
         // completion is not proof: that is exactly how the v1.0.1702 button
-        // "succeeded" while every .apk kept opening in Keka (Mac.apk-Releases
+        // "succeeded" while every .apk kept opening in Keka (upstream
         // issue 1), and a declined consent prompt would read the same way.
         group.notify(queue: .main) {
             settingDefaultHandler = false
@@ -3224,18 +3224,18 @@ struct LauncherView: View {
             }
             if r.mine == r.total {
                 defaultHandlerFeedback = "Done. Double-clicking an Android app file "
-                    + "in Finder now opens Mac.apk."
+                    + "in Finder now opens Droidmac."
                 defaultHandlerFeedbackOK = true
-                model.status = "Mac.apk now opens Android app files."
+                model.status = "Droidmac now opens Android app files."
                 model.statusKind = .success
             } else {
                 let why = failed.first.map { " (\($0))" } ?? ""
-                defaultHandlerFeedback = "macOS did not apply the change: Mac.apk opens "
+                defaultHandlerFeedback = "macOS did not apply the change: Droidmac opens "
                     + "\(r.mine) of \(r.total) file types\(why). If macOS asked, choose "
-                    + "Mac.apk. Otherwise select a .apk in Finder, press Cmd+I and use "
+                    + "Droidmac. Otherwise select a .apk in Finder, press Cmd+I and use "
                     + "Open with > Change All."
                 defaultHandlerFeedbackOK = false
-                model.status = "Couldn't make Mac.apk the default for Android app files."
+                model.status = "Couldn't make Droidmac the default for Android app files."
                 model.statusKind = .error
             }
         }
@@ -3311,11 +3311,11 @@ struct LauncherView: View {
                     .foregroundColor(.orange)
                     .font(.system(size: 14))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("This app's native code can't run on Mac.apk")
+                    Text("This app's native code can't run on Droidmac")
                         .font(.system(size: 12, weight: .semibold))
                     Text(abis.isEmpty
                          ? "The APK ships no arm64-v8a, armeabi-v7a, or armeabi library. Its native code is replaced by a stub, so the app may start but will misbehave or crash."
-                         : "The APK only ships \(abis). Mac.apk runs arm64-v8a, armeabi-v7a, and armeabi, so this app's native code is replaced by a stub: it may start but will misbehave or crash.")
+                         : "The APK only ships \(abis). Droidmac runs arm64-v8a, armeabi-v7a, and armeabi, so this app's native code is replaced by a stub: it may start but will misbehave or crash.")
                         .font(.system(size: 11))
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -3541,10 +3541,10 @@ struct LauncherView: View {
             // fall through to the original message in that case. So "I removed
             // it on purpose" and "it was never staged" stay distinguishable,
             // which is the whole reason that marker exists.
-            model.status = "Preparing the Mac.apk runtime..."
+            model.status = "Preparing the Droidmac runtime..."
             model.statusKind = .info
             if RuntimeInstall.ensureStaged(log: { model.appendLog($0) }) == nil {
-                model.status = "The Mac.apk runtime is not installed, so apps cannot be "
+                model.status = "The Droidmac runtime is not installed, so apps cannot be "
                     + "installed or launched. Choose Runtime: Install (top left) first."
                 model.statusKind = .error
                 return
@@ -3555,7 +3555,7 @@ struct LauncherView: View {
         }
         guard !files.isEmpty else {
             model.status = "Nothing installable in that selection. "
-                + "Mac.apk takes .apk, .apkm, .xapk, .apks, and .apkx."
+                + "Droidmac takes .apk, .apkm, .xapk, .apks, and .apkx."
             model.statusKind = .error
             return
         }
@@ -3661,8 +3661,8 @@ struct LauncherView: View {
                 alert.informativeText = """
                 \(peek.detailLine)
 
-                Mac.apk will unpack this app into your app library so you can \
-                launch it from here. It runs inside the Mac.apk Android runtime \
+                Droidmac will unpack this app into your app library so you can \
+                launch it from here. It runs inside the Droidmac Android runtime \
                 and does not modify system files.
                 """
             }
@@ -3878,7 +3878,7 @@ struct LauncherView: View {
         let alert = NSAlert()
         alert.messageText = "Reset \(app.label)? This deletes its saved data."
         alert.informativeText = """
-        Mac.apk keeps an app's extracted assets, translated code AND its \
+        Droidmac keeps an app's extracted assets, translated code AND its \
         save files in one folder, so a reset cannot spare the saves. \
         Everything \(app.label) has stored (\(ByteCountFormatter.string(
             fromByteCount: size, countStyle: .file))) is deleted, then the app \
@@ -3929,8 +3929,8 @@ struct LauncherView: View {
     /// dumps data/data/<pkg>/ into the parent dir directly.
     private func pickAndroidRoot() {
         let panel = NSOpenPanel()
-        panel.title = "Choose where Mac.apk keeps the android filesystem mirror"
-        panel.message = "Pick any folder. Mac.apk will create (or reuse) a subfolder called 'android' inside it."
+        panel.title = "Choose where Droidmac keeps the android filesystem mirror"
+        panel.message = "Pick any folder. Droidmac will create (or reuse) a subfolder called 'android' inside it."
         panel.prompt = "Choose"
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
@@ -4041,7 +4041,7 @@ struct LauncherView: View {
         })
     }
 
-    /// The Mac.apk system broker, an SMAppService LaunchAgent inside this bundle
+    /// The Droidmac system broker, an SMAppService LaunchAgent inside this bundle
     /// (Contents/Library/LaunchAgents/com.droidmac.system.plist -> Helpers/
     /// macapk-system). It exists only while "Use Google GMS" is on: registered
     /// here when it is turned on, unregistered when it is turned off. macOS shows
@@ -4066,7 +4066,7 @@ struct LauncherView: View {
     /// app relies on, such as Play services, must be set up when it starts).
     /// "Use Google GMS" ON means the background item must be registered: the
     /// switch registers it only at the moment it is flipped, so a switch turned
-    /// on before the item existed, a reinstalled Mac.apk, or a failed register
+    /// on before the item existed, a reinstalled Droidmac, or a failed register
     /// left the file ON and launchd with no `com.droidmac.system` -- every app then
     /// logged "broker com.droidmac.system not found" and saw no Play services.
     /// Runs when the panel appears and before every app launch; registering an
@@ -4092,7 +4092,7 @@ struct LauncherView: View {
         case .enabled:          return "Background item: on"
         case .requiresApproval: return "Background item: waiting for your approval in System Settings > Login Items"
         case .notRegistered:    return "Background item: off"
-        case .notFound:         return "Background item: not found in this copy of Mac.apk"
+        case .notFound:         return "Background item: not found in this copy of Droidmac"
         @unknown default:       return "Background item: unknown"
         }
     }
@@ -4372,7 +4372,7 @@ struct LauncherView: View {
         // Installed-Apps panel makes concurrent launches easy to trigger.
         // "/" is the only byte illegal in a POSIX filename, so fold it out of
         // both the directory name and the link name.
-        let safeLabel = (label.isEmpty ? "Mac.apk App" : label)
+        let safeLabel = (label.isEmpty ? "Droidmac App" : label)
             .replacingOccurrences(of: "/", with: "-")
         let wrapper = Paths.supportDir
             .appendingPathComponent("run-wrapper", isDirectory: true)
@@ -4521,10 +4521,10 @@ struct LauncherView: View {
         //
         // v1.0.342: the launcher and the runtime each keep their OWN Dock
         // icon -- they no longer share one slot. The launcher stays
-        // .regular (its AppIcon.icns Mac.apk tile is always in the Dock)
+        // .regular (its AppIcon.icns Droidmac tile is always in the Dock)
         // and the runtime shows its own separate entry: the app's own icon
         // (`MACAPK_APP_ICON`) when the drawer record has one, otherwise the
-        // bundled Mac.apk default (`MACAPK_DEFAULT_ICON`), so a launched
+        // bundled Droidmac default (`MACAPK_DEFAULT_ICON`), so a launched
         // app is never blank/generic. We do NOT touch the launcher's
         // activation policy here (and the terminationHandler no longer
         // restores it), so there is nothing that swaps the two icons in
@@ -4534,7 +4534,7 @@ struct LauncherView: View {
         if haveAppIcon {
             env["MACAPK_APP_ICON"] = model.appIconPath
         }
-        // The Mac.apk default icon ships in the app bundle next to the
+        // The Droidmac default icon ships in the app bundle next to the
         // runtime (Resources/macapk_default_icon.png). Hand its path to the
         // runtime as the fallback for apps with no icon of their own.
         let defaultIconPath = Bundle.main.path(forResource: "macapk_default_icon",
@@ -4589,7 +4589,7 @@ struct LauncherView: View {
         // strictly CHEAPER than what it replaces, on the only lines that
         // mattered for speed.
         //
-        // Level 4 = INFO is AOSP's OWN default floor, not a Mac.apk invention:
+        // Level 4 = INFO is AOSP's OWN default floor, not a Droidmac invention:
         // android_util_Log.cpp calls __android_log_is_loggable(level, tag,
         // ANDROID_LOG_INFO), i.e. INFO is the default minimum for every tag
         // unless a developer lowers it with log.tag.<TAG>. runtime/java/android/
@@ -5028,7 +5028,7 @@ extension InstalledApp {
 
     /// The APK this row should launch, repair and reinstall from: the bundle's
     /// own `Contents/Resources/base.<ext>` first (the stub's contract, and the
-    /// one copy Mac.apk keeps -- there is no retained copy any more), then the
+    /// one copy Droidmac keeps -- there is no retained copy any more), then the
     /// recorded path, then the original the user installed from. Rows written
     /// before the retention removal point `apkPath` into the deleted
     /// Application Support/Droidmac/apks/, so without this preference every
@@ -5932,7 +5932,7 @@ final class InstalledLibrary: ObservableObject {
                     }
                     // THE BUNDLE IS THE APP'S ONLY HOME (owner, 2026-08-11:
                     // "I want all the app data to be contained to the .app
-                    // bundle ... the only thing shared would be the Mac.apk
+                    // bundle ... the only thing shared would be the Droidmac
                     // runtime"). So the bundle is created BEFORE extraction
                     // and the extractor is pointed INSIDE it -- rather than
                     // extracting to a shared root and moving afterwards,
@@ -7081,7 +7081,7 @@ struct InstalledAppsView: View {
         let panel = NSOpenPanel()
         panel.title = "Choose APK folder"
         panel.message = "Pick a folder of .apk / .apkm / .xapk / .apks files. " +
-            "Mac.apk installs (extract + register) each one. " +
+            "Droidmac installs (extract + register) each one. " +
             "Already-installed apps are refreshed."
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
@@ -7129,7 +7129,7 @@ struct InstalledAppsView: View {
 // this view only reads its published state.
 //
 // The panel is deliberately narrow in scope. It answers three questions and no
-// others: is an account signed in, how do I add one, and what does Mac.apk do
+// others: is an account signed in, how do I add one, and what does Droidmac do
 // with it. Account state itself lives in the runtime; the launcher persists
 // nothing about it, so there is no LauncherSettings key here.
 struct AccountsSheet: View {
@@ -7195,7 +7195,7 @@ struct AccountsSheet: View {
             Button("Cancel", role: .cancel) { }
         } message: {
             Text(signOutTarget.map {
-                "Mac.apk deletes \($0.email)'s saved token from this Mac. Apps "
+                "Droidmac deletes \($0.email)'s saved token from this Mac. Apps "
                 + "that check a Google Play licence will not find an account "
                 + "until you sign in again."
             } ?? "")
@@ -7209,7 +7209,7 @@ struct AccountsSheet: View {
         if model.runtimePath() == nil {
             // A missing runtime is why the buttons would do nothing, so say so
             // instead of offering a Sign in button that silently fails.
-            Label("Mac.apk cannot find its runtime, so it cannot manage "
+            Label("Droidmac cannot find its runtime, so it cannot manage "
                 + "accounts. Install the runtime from the control at the top "
                 + "left of the main window, or build it with "
                 + "runtime/scripts/build.sh.",
@@ -7245,7 +7245,7 @@ struct AccountsSheet: View {
                 // the shape of a thing users are right to refuse.
                 Text("Apps you bought on Google Play verify their licence with "
                    + "Google before they run, exactly as they do on an Android "
-                   + "device. Signing in lets Mac.apk answer that check with "
+                   + "device. Signing in lets Droidmac answer that check with "
                    + "your own account. Apps that do not use Play licensing "
                    + "run without one.")
                     .font(.caption)
@@ -7321,7 +7321,7 @@ struct AccountsSheet: View {
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text("That window is Google's own sign-in page. Mac.apk does not "
+            Text("That window is Google's own sign-in page. Droidmac does not "
                + "read what you type into it.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -7367,8 +7367,8 @@ struct AccountsSheet: View {
     // it. Nothing here promises anything the runtime does not actually do.
     private var privacySection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            privacyLine("You sign in on Google's own page, in a window Mac.apk "
-                      + "does not read. Mac.apk never sees your password.")
+            privacyLine("You sign in on Google's own page, in a window Droidmac "
+                      + "does not read. Droidmac never sees your password.")
             privacyLine("The token Google returns is stored on this Mac only, "
                       + "in a file that only your macOS account can read.")
             privacyLine("Signing out deletes that token from this Mac.")

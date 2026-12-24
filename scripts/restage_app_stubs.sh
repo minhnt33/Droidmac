@@ -46,15 +46,15 @@ done
 # over the repo copy (which rebuild_and_run.sh deletes after promoting anyway).
 if [ -z "$TEMPLATE" ]; then
     for cand in \
-        "${MACAPK_CANONICAL_APP:-/Applications/Mac.apk.app}/Contents/Resources/appstub/MacApkAppStub" \
-        "build/Mac.apk.app/Contents/Resources/appstub/MacApkAppStub"
+        "${MACAPK_CANONICAL_APP:-/Applications/Droidmac.app}/Contents/Resources/appstub/MacApkAppStub" \
+        "build/Droidmac.app/Contents/Resources/appstub/MacApkAppStub"
     do
         [ -f "$cand" ] && { TEMPLATE="$cand"; break; }
     done
 fi
 if [ ! -f "$TEMPLATE" ]; then
     echo "restage_app_stubs: no stub template found (looked in the canonical app" >&2
-    echo "  and build/Mac.apk.app). Build the launcher first." >&2
+    echo "  and build/Droidmac.app). Build the launcher first." >&2
     exit 1
 fi
 WANT="$(md5 -q "$TEMPLATE")"

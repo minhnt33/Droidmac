@@ -3,16 +3,16 @@
 # stale can be running anywhere on this machine.
 #
 #   1. Kills any running Mac.apk processes.
-#   2. Wipes runtime/build, runtime/translator/build, build/Mac.apk.app and
+#   2. Wipes runtime/build, runtime/translator/build, build/Droidmac.app and
 #      rebuilds everything from source.
 #   3. PROMOTES the fresh bundle to the ONE canonical installed app
-#      (default /Applications/Mac.apk.app, override MACAPK_CANONICAL_APP),
+#      (default /Applications/Droidmac.app, override MACAPK_CANONICAL_APP),
 #      atomically: stage a copy next to the target, swap by rename, restore
 #      the old bundle if the swap fails. Never copies over a live bundle in
 #      place (macOS caches code signatures by inode; an in-place overwrite of
 #      executed signed code can crash with "Code Signature Invalid" until
 #      reboot -- see the staging note in runtime/scripts/build.sh).
-#   4. Removes the repo's build/Mac.apk.app after a successful promote and
+#   4. Removes the repo's build/Droidmac.app after a successful promote and
 #      prunes stale LaunchServices registrations, so exactly ONE Mac.apk is
 #      resolvable (lsregister -dump showed THREE com.droidmac.launcher
 #      registrations on this machine, two pointing at deleted paths).
@@ -60,8 +60,8 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-CANONICAL="${MACAPK_CANONICAL_APP:-/Applications/Mac.apk.app}"
-SRC_APP="$PROJECT_DIR/build/Mac.apk.app"
+CANONICAL="${MACAPK_CANONICAL_APP:-/Applications/Droidmac.app}"
+SRC_APP="$PROJECT_DIR/build/Droidmac.app"
 LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 
 FRESH_CACHES=0
@@ -274,7 +274,7 @@ else
     # LaunchServices pruning, and the per-app stub restage. It used to be
     # inline here, which meant scripts/build_launcher.sh (the script that
     # builds the three Swift execution surfaces) had no promote path at all
-    # and left /Applications/Mac.apk.app serving the previous GUI, install
+    # and left /Applications/Droidmac.app serving the previous GUI, install
     # helper and app-stub template with no signal anywhere. Extracted
     # 2026-08-19 so both callers run ONE implementation; the trap-only-cleans-
     # $STAGING ordering in there is subtle enough that a second copy would
@@ -310,7 +310,7 @@ else
     # ---- Stage the SHARED RUNTIME (the copy installed apps execute) -------
     #
     # An installed app executes ~/Library/Application Support/Droidmac/runtime,
-    # NOT anything in this repo and NOT the copy inside Mac.apk.app, so a
+    # NOT anything in this repo and NOT the copy inside Droidmac.app, so a
     # promote that skips this leaves every installed app on the previous
     # build. Whoever promotes, stages.
     # ONE implementation, shared with scripts/build_launcher.sh --promote.

@@ -10,7 +10,7 @@
 #
 # Usage: debug/entitlements_check.sh [path-to-macapk-runtime]
 set -uo pipefail
-BIN="${1:-/Applications/Mac.apk.app/Contents/Resources/macapk-runtime}"
+BIN="${1:-/Applications/Droidmac.app/Contents/Resources/macapk-runtime}"
 [ -f "$BIN" ] || { echo "FAIL: no such binary: $BIN"; exit 1; }
 REQUIRED=(
   com.apple.security.cs.allow-jit

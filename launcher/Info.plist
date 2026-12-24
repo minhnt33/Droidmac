@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Info.plist for the Mac.apk launcher.
+  Info.plist for the Droidmac launcher.
 
   Document type association: registers .apk and the four bundle formats so
-  double-clicking one in Finder opens Mac.apk, which then INSTALLS it (see
+  double-clicking one in Finder opens Droidmac, which then INSTALLS it (see
   MacApkLauncherApp.swift's onOpenURL -> confirmAndInstall). Finder is the
   intended front door, not a fallback, which is why LSHandlerRank is Default
   rather than Alternate.
@@ -12,11 +12,11 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>Mac.apk</string>
+    <string>Droidmac</string>
     <key>CFBundleDisplayName</key>
-    <string>Mac.apk</string>
+    <string>Droidmac</string>
     <!--
-      The bundle is named Mac.apk.app so Finder/Dock show "Droidmac" (macOS
+      The bundle is named Droidmac.app so Finder/Dock show "Droidmac" (macOS
       ignores CFBundleDisplayName when it does not match the on-disk bundle
       name). The executable inside stays "MacApk" (dot-free, so `pkill -x
       MacApk` still works), so CFBundleExecutable MUST be set explicitly  -
@@ -49,7 +49,7 @@
     <!--
       App icon. build_launcher.sh generates AppIcon.icns from the 512px
       master (images/mac_apk_icon_512.png) into Contents/Resources/ at build
-      time, so the launcher shows the Mac.apk icon in the Dock/Finder.
+      time, so the launcher shows the Droidmac icon in the Dock/Finder.
       The same art is also bundled (as macapk_default_icon.png) next to
       the runtime so a launched app with no icon of its own gets it too.
     -->
@@ -126,10 +126,10 @@
              Why: on a Mac where another app declares a type for the .apk
              extension, LaunchServices can pick THAT type as the canonical one
              for the extension (measured 2026-08-10: org.polyrun.apk; reported
-             2026-10-03 on macOS 27 with Keka installed, Mac.apk-Releases
-             issue 1). A double-clicked .apk then carries the foreign UTI, and
+             2026-10-03 on macOS 27 with Keka installed, upstream issue 1).
+             A double-clicked .apk then carries the foreign UTI, and
              a document type bound only through LSItemContentTypes is never a
-             candidate: Mac.apk was missing from Open With entirely.
+             candidate: Droidmac was missing from Open With entirely.
 
              Why a SEPARATE dict: 0.3.0 put CFBundleTypeExtensions inside the
              two dicts above, next to LSItemContentTypes. Apple's Information
@@ -292,15 +292,15 @@
       itself trigger a prompt  - the prompt happens on first access.
     -->
     <key>NSCameraUsageDescription</key>
-    <string>An Android app running in Mac.apk is requesting camera access.</string>
+    <string>An Android app running in Droidmac is requesting camera access.</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>An Android app running in Mac.apk is requesting microphone access.</string>
+    <string>An Android app running in Droidmac is requesting microphone access.</string>
     <key>NSLocationWhenInUseUsageDescription</key>
-    <string>An Android app running in Mac.apk is requesting your location.</string>
+    <string>An Android app running in Droidmac is requesting your location.</string>
     <key>NSBluetoothAlwaysUsageDescription</key>
-    <string>An Android app running in Mac.apk is requesting Bluetooth access.</string>
+    <string>An Android app running in Droidmac is requesting Bluetooth access.</string>
     <key>NSPhotoLibraryUsageDescription</key>
-    <string>An Android app running in Mac.apk is requesting access to your photo library.</string>
+    <string>An Android app running in Droidmac is requesting access to your photo library.</string>
 
     <!--
       We need permission to spawn child processes (the runtime) and to open

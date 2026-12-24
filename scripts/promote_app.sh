@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # scripts/promote_app.sh <src-app> [canonical-app]
 #
-# Atomically install a freshly built Mac.apk.app over the ONE canonical copy,
+# Atomically install a freshly built Droidmac.app over the ONE canonical copy,
 # then make it the only one the machine can resolve.
 #
 # WHY THIS IS ITS OWN FILE (2026-08-19). This block used to live inline in
 # scripts/rebuild_and_run.sh and had exactly ONE caller, so scripts/build_launcher.sh
 # -- which builds the three Swift execution surfaces and nothing else -- had no
-# way to promote at all. Its last two lines said "Built: build/Mac.apk.app" and
-# "Run with: open build/Mac.apk.app", and CLAUDE.md's own step-by-step recipe
+# way to promote at all. Its last two lines said "Built: build/Droidmac.app" and
+# "Run with: open build/Droidmac.app", and CLAUDE.md's own step-by-step recipe
 # tells the reader to run exactly that sequence. The result is that
-# /Applications/Mac.apk.app keeps serving the PREVIOUSLY promoted Swift binaries
+# /Applications/Droidmac.app keeps serving the PREVIOUSLY promoted Swift binaries
 # while the developer looks at a different bundle, with no signal anywhere.
 # Measured on this machine 2026-08-19: the canonical app's MacApk and
 # macapk-installhelper both carried build 260819.0937 while the repo's last
@@ -55,8 +55,8 @@ for a in "$@"; do
     esac
 done
 
-SRC_APP="${ARGS[0]:-$PROJECT_DIR/build/Mac.apk.app}"
-CANONICAL="${ARGS[1]:-${MACAPK_CANONICAL_APP:-/Applications/Mac.apk.app}}"
+SRC_APP="${ARGS[0]:-$PROJECT_DIR/build/Droidmac.app}"
+CANONICAL="${ARGS[1]:-${MACAPK_CANONICAL_APP:-/Applications/Droidmac.app}}"
 CANON_PARENT="$(dirname "$CANONICAL")"
 
 if [ ! -d "$SRC_APP" ]; then
@@ -93,8 +93,8 @@ echo "==> Promoting ${BUILD_ID:-unknown build} to $CANONICAL ..."
 # the swap fails the old bundle is restored and we exit nonzero: the
 # previous good runtime staying in place is correct, a half-copied
 # bundle is not.
-STAGING="$CANON_PARENT/.Mac.apk.app.staging.$$"
-ASIDE="$CANON_PARENT/.Mac.apk.app.previous.$$"
+STAGING="$CANON_PARENT/.Droidmac.app.staging.$$"
+ASIDE="$CANON_PARENT/.Droidmac.app.previous.$$"
 rm -rf "$STAGING" "$ASIDE"
 # ⚠ The trap must NEVER be able to delete $ASIDE while $ASIDE is the only
 # surviving copy of the previous good runtime. Between the mv at "park the
@@ -174,7 +174,7 @@ fi
 # ⚠ MACAPK_CANONICAL_APP is EXPORTED for this call on purpose. restage_app_stubs.sh
 # resolves its template from that variable, and this script takes the canonical
 # path as an ARGUMENT -- so without the export, promoting to a non-default
-# location would push /Applications/Mac.apk.app's stub into every installed
+# location would push /Applications/Droidmac.app's stub into every installed
 # bundle, i.e. a template from a bundle we did not just build. Two sources of
 # truth for "which app is canonical" is exactly the divergence this extraction
 # exists to remove.

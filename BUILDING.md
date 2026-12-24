@@ -66,14 +66,14 @@ scripts/rebuild_and_run.sh
 ```
 
 `rebuild_and_run.sh` builds the runtime, the Java framework and the launcher, installs
-the result as `/Applications/Mac.apk.app` (override with `MACAPK_CANONICAL_APP`), and
+the result as `/Applications/Droidmac.app` (override with `MACAPK_CANONICAL_APP`), and
 opens it. Pass `--no-promote` to build without touching your installed app.
 
 Step by step instead:
 
 ```bash
 runtime/scripts/build.sh                # runtime, framework jars, translator -> runtime/build/
-scripts/build_launcher.sh               # the app bundle -> build/Mac.apk.app
+scripts/build_launcher.sh               # the app bundle -> build/Droidmac.app
 debug/build_java_only.sh                # fast check that the Java side compiles
 ```
 

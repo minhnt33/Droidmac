@@ -17,7 +17,7 @@
 #   3. build-id.txt         recomputes every id from the staged artifacts and
 #                           compares (catches staging that bypassed
 #                           runtime/scripts/build.sh)
-#   4. BUNDLES              dev build/Mac.apk.app and the canonical installed
+#   4. BUNDLES              dev build/Droidmac.app and the canonical installed
 #                           app vs the repo: build-id string compare, runtime
 #                           binary __TEXT compare, AND the three SWIFT
 #                           execution surfaces (Contents/MacOS/MacApk, the GUI;
@@ -103,8 +103,8 @@ BIN="$BUILD/bin"
 LIB="$BUILD/lib"
 NATIVE_BUILD="$BUILD/native"
 TR_BUILD="$REPO/runtime/translator/build"
-DEV_APP="$REPO/build/Mac.apk.app"
-CANONICAL="${MACAPK_CANONICAL_APP:-/Applications/Mac.apk.app}"
+DEV_APP="$REPO/build/Droidmac.app"
+CANONICAL="${MACAPK_CANONICAL_APP:-/Applications/Droidmac.app}"
 DATA_ROOT="${AB_SCRATCH_ROOT:-${MACAPK_ANDROID_ROOT:-$HOME/Library/Caches/MacApk/scratch}}/android/data/data"
 
 QUIET=0; STRICT=0
@@ -620,7 +620,7 @@ else
             done
         fi
     }
-    check_bundle "$DEV_APP" "dev bundle (build/Mac.apk.app)"
+    check_bundle "$DEV_APP" "dev bundle (build/Droidmac.app)"
     check_bundle "$CANONICAL" "canonical app ($CANONICAL)"
     if [ ! -d "$DEV_APP" ] && [ ! -d "$CANONICAL" ]; then
         note "no launcher bundle anywhere (scripts/rebuild_and_run.sh builds + promotes one)"
@@ -687,7 +687,7 @@ check_app_stubs() {
 # ---- 6. the SHARED RUNTIME (the copy installed apps actually EXECUTE) -------
 # An installed app's Contents/MacOS/<exec> is a symlink into
 # ~/Library/Application Support/Droidmac/runtime (RuntimeInstall.stagedRoot) --
-# never into this repo and never into Mac.apk.app. MEASURED 2026-08-19: nothing
+# never into this repo and never into Droidmac.app. MEASURED 2026-08-19: nothing
 # on any build path wrote that root; its only automatic refresh was a guest app
 # launching. v1.0.998 was promoted at ~00:44 and the staged root still held
 # v1.0.997 at 09:15, while THIS SCRIPT said FRESH throughout -- because it

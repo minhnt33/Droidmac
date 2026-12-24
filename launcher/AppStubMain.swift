@@ -6,7 +6,7 @@
 // runtime at the APK and app-data tree that live inside this bundle.
 //
 // COMPILED AS ITS OWN EXECUTABLE (the "stub template",
-// Resources/appstub/MacApkAppStub inside Mac.apk.app) by a separate
+// Resources/appstub/MacApkAppStub inside Droidmac.app) by a separate
 // swiftc invocation in build_launcher.sh: this file PLUS
 // InstallCore.swift, which is UI-free by contract (Foundation + CryptoKit
 // only, "a bare command-line helper links the same file") and supplies
@@ -684,20 +684,20 @@ struct AppStubMain {
         //    ⚠ CONTRACT CHANGED 2026-08-12 (Runtime Install/Uninstall). We
         //    exec the STAGED runtime under
         //        ~/Library/Application Support/Droidmac/runtime/
-        //    and NEVER the copy inside Mac.apk.app, even though one is still
+        //    and NEVER the copy inside Droidmac.app, even though one is still
         //    shipped there. That is not a preference, it is the feature: the
         //    owner asked for an Uninstall button that removes the shared
         //    runtime while keeping the control panel and every installed app.
         //    While this list was a FALLBACK CHAIN ending at
-        //    Mac.apk.app/Contents/Resources/macapk-runtime, removing the
+        //    Droidmac.app/Contents/Resources/macapk-runtime, removing the
         //    staged copy changed nothing a user could observe -- the app just
         //    launched off the next candidate and the button looked broken.
-        //    So Mac.apk.app is resolved below for three things only: the
+        //    So Droidmac.app is resolved below for three things only: the
         //    payload to stage FROM, the default Dock icon, and the "Open
         //    Mac.apk" button on the failure alert. Never as an exec candidate.
         //    See RuntimeInstall in InstallCore.swift for the full rationale.
         //
-        //    Mac.apk.app itself still resolves the way it always did:
+        //    Droidmac.app itself still resolves the way it always did:
         //    MACAPK_CANONICAL_APP -> /Applications -> LaunchServices (a
         //    fallback only, because LS has been observed carrying stale
         //    com.droidmac.launcher registrations pointing at deleted checkouts).
@@ -710,7 +710,7 @@ struct AppStubMain {
         //    answer unconditionally made LS BEAT the canonical app, the exact
         //    opposite of "a fallback only", and LS is the one source here known
         //    to have pointed at deleted checkouts. It was not the cause of the
-        //    stale-runtime bug -- LS resolves to /Applications/Mac.apk.app on
+        //    stale-runtime bug -- LS resolves to /Applications/Droidmac.app on
         //    this machine today -- but it is the mechanism by which a stub
         //    could stage a guest app off a stale tree, silently.
         //
@@ -734,7 +734,7 @@ struct AppStubMain {
         }
         let sourceContents = RuntimeInstall.sourceContents(extra: appCandidates)
         let macapkApp = sourceContents?.deletingLastPathComponent()
-        // Tell the runtime which Mac.apk.app this is. The staged runtime ships
+        // Tell the runtime which Droidmac.app this is. The staged runtime ships
         // no install helper and no location helper, so the guest side looks
         // them up in the control panel (PackageInstallerBackend.locateHelper,
         // LocationBridge.locateHelper); with Mac.apk outside /Applications they
@@ -746,7 +746,7 @@ struct AppStubMain {
         }
 
         // Self-heal, part one: THIS FILE. The stub inside a generated bundle
-        // is a copy of Mac.apk.app's template, frozen at install time; after
+        // is a copy of Droidmac.app's template, frozen at install time; after
         // a Mac.apk update it is the one piece of an installed app nothing
         // else refreshes (the runtime below self-heals, the Dock-identity link
         // is remade every launch). So compare ourselves with the installed
@@ -794,7 +794,7 @@ struct AppStubMain {
             unsetenv("MACAPK_STUB_REFRESHED")
         }
 
-        // Self-heal, part two: the runtime. A build refreshes the payload inside Mac.apk.app and
+        // Self-heal, part two: the runtime. A build refreshes the payload inside Droidmac.app and
         // knows nothing about the staged copy, so without this every app would
         // run yesterday's runtime after a rebuild. It is a no-op once the
         // staged build-id matches, and -- the part that matters -- it REFUSES
@@ -814,13 +814,13 @@ struct AppStubMain {
                      + "\(label) and its data are still installed and untouched. "
                      + "Open Mac.apk and choose Runtime: Install to make it work again."
             } else if !st.sourceAvailable {
-                body = "\(label) runs on the Mac.apk runtime, but Mac.apk.app could not "
+                body = "\(label) runs on the Mac.apk runtime, but Droidmac.app could not "
                      + "be found in /Applications, ~/Applications or via Launch Services, "
                      + "so there is nothing to install the runtime from. "
                      + "Install Mac.apk and try again."
             } else {
                 body = "\(label) runs on the Mac.apk runtime, but it could not be "
-                     + "staged from Mac.apk.app. Open Mac.apk and choose "
+                     + "staged from Droidmac.app. Open Mac.apk and choose "
                      + "Runtime: Install to repair it."
             }
             fatalAlert("The Mac.apk runtime is not installed", body,
@@ -1195,10 +1195,10 @@ struct AppStubMain {
         //    their own processes, started by the system broker -- which boots
         //    the system apps that listen for BOOT_COMPLETED (SystemServer
         //    .bootSystemServices) the moment launchd starts it. launchd can only
-        //    start it once Mac.apk.app has registered it as a background item,
+        //    start it once Droidmac.app has registered it as a background item,
         //    and an app opened from the Dock never passes through the control
         //    panel that registers it. So with "Use Google GMS" on and launchd
-        //    holding no com.droidmac.system, ask Mac.apk.app to register it (a
+        //    holding no com.droidmac.system, ask Droidmac.app to register it (a
         //    hidden, windowless instance: --ensure-system-broker) before this
         //    app starts asking for the services. Bounded and never fatal.
         if ProcessInfo.processInfo.environment["MACAPK_SERVICE_HOST"] == nil,
@@ -1464,7 +1464,7 @@ enum EarlyCheckIn {
 }
 
 /// Is the "Use Google GMS" switch on, and does launchd hold the broker? When the
-/// switch is on and launchd does not, Mac.apk.app registers it (SMAppService can
+/// switch is on and launchd does not, Droidmac.app registers it (SMAppService can
 /// only be driven from the bundle that ships the agent plist).
 enum SystemBrokerCheck {
     static let label = "com.droidmac.system"

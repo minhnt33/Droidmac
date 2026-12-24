@@ -1045,7 +1045,7 @@ enum BundleGenerator {
           <!-- TCC PURPOSE STRINGS. macOS REFUSES the capability outright, WITHOUT
                PROMPTING, when the requesting bundle has no usage description;
                AVCaptureDevice just reports "not authorized". These were present on
-               Mac.apk.app but NOT on the per-app bundles this generator writes, so
+               Droidmac.app but NOT on the per-app bundles this generator writes, so
                an app run from the LAUNCHER could use the camera while the SAME app
                INSTALLED to /Applications silently could not. Measured 2026-08-24
                with debug/camtest: onError code=3 ERROR_CAMERA_DISABLED and no

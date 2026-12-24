@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # build_dist.sh
 #
-# Produces a SELF-CONTAINED, signed Mac.apk.app under build/dist/ that runs
+# Produces a SELF-CONTAINED, signed Droidmac.app under build/dist/ that runs
 # on another Apple Silicon Mac with no Homebrew, no JDK, and (for the arm64
 # and pure-Java app set) no Xcode installed. It bundles a jlink'd JRE and
 # every non-system dylib the runtime links, rewrites all install names to
@@ -53,9 +53,9 @@ PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 . "$PROJECT_DIR/debug/jdk25_select.sh"
 JDK_HOME="$(macapk_jdk_home)" || { echo "ERROR: no JDK for MACAPK_JDK=$(macapk_jdk_selected)" >&2; exit 1; }
 echo "  JDK: $(macapk_jdk_version "$JDK_HOME") at $JDK_HOME (MACAPK_JDK=${MACAPK_JDK:-unset})"
-SRC_APP="$PROJECT_DIR/build/Mac.apk.app"
+SRC_APP="$PROJECT_DIR/build/Droidmac.app"
 DIST_DIR="$PROJECT_DIR/build/dist"
-APP="$DIST_DIR/Mac.apk.app"
+APP="$DIST_DIR/Droidmac.app"
 # MUST be the same file the dev/staging path signs with
 # (scripts/relink_bundle_deps.sh). This used to point at
 # launcher/MacApk.entitlements, and the two had drifted apart in BOTH
@@ -148,7 +148,7 @@ fi
 
 # ---------------------------------------------------------------------------
 # 0. Build the base bundle fresh, then copy to the dist staging area so we
-#    never mutate the dev tree's build/Mac.apk.app.
+#    never mutate the dev tree's build/Droidmac.app.
 # ---------------------------------------------------------------------------
 echo "[0/6] Building runtime + base app bundle from source..."
 # Rebuild the runtime binary (+ translator, shim, jars) from source first, so
@@ -156,13 +156,13 @@ echo "[0/6] Building runtime + base app bundle from source..."
 # self-contained .app. build_launcher.sh only bundles whatever runtime is
 # already built, so without this it would re-package a stale binary.
 # MACAPK_NO_BUNDLE_SYNC=1: build.sh otherwise syncs its payload into the
-# canonical /Applications/Mac.apk.app and relinks it -- and if the GUI is
+# canonical /Applications/Droidmac.app and relinks it -- and if the GUI is
 # running it SKIPS the relink and still exits 0, leaving the owner's installed
 # app Homebrew-absolute. A release build has no business touching it.
 MACAPK_NO_BUNDLE_SYNC=1 "$PROJECT_DIR/runtime/scripts/build.sh" >/dev/null
 "$PROJECT_DIR/scripts/build_launcher.sh" >/dev/null
 [ -d "$SRC_APP" ] || { echo "ERROR: $SRC_APP not produced" >&2; exit 1; }
-rm -rf "$DIST_DIR/Mac.apk.app"
+rm -rf "$DIST_DIR/Droidmac.app"
 mkdir -p "$DIST_DIR"
 ditto "$SRC_APP" "$APP"   # ditto, not cp -R: preserves xattrs/inodes like promote_app.sh
 CONTENTS="$APP/Contents"
@@ -392,10 +392,10 @@ fi
 [ -f "$RES/appstub/MacApkAppStub" ]  && sign "$RES/appstub/MacApkAppStub" --entitlements "$ENT" --identifier com.droidmac.appstub
 [ -f "$BIN/macapk-elfexec" ]         && sign "$BIN/macapk-elfexec" --entitlements "$ENT"
 [ -f "$BIN/macapk-installhelper" ]   && sign "$BIN/macapk-installhelper"
-# "Mac.apk Location" (launcher/LocationHelperMain.swift): a nested app that must
+# "Droidmac Location" (launcher/LocationHelperMain.swift): a nested app that must
 # keep the location entitlement, or TCC refuses it without a prompt.
-[ -d "$APP/Contents/Helpers/Mac.apk Location.app" ] && \
-    sign "$APP/Contents/Helpers/Mac.apk Location.app" --entitlements "$ENT" --identifier com.droidmac.location
+[ -d "$APP/Contents/Helpers/Droidmac Location.app" ] && \
+    sign "$APP/Contents/Helpers/Droidmac Location.app" --entitlements "$ENT" --identifier com.droidmac.location
 # The system broker (SMAppService agent's BundleProgram) hosts a JVM: $ENT.
 [ -f "$APP/Contents/Helpers/macapk-system" ] && \
     sign "$APP/Contents/Helpers/macapk-system" --entitlements "$ENT" --identifier com.droidmac.system
@@ -452,9 +452,9 @@ if [ "$DO_DMG" -eq 1 ]; then
     # ditto is the tool documented to preserve the extended attributes and
     # metadata a signature depends on. The same rule the step-0 copy already
     # follows; this site was the one place still using cp -R.
-    ditto "$APP" "$STAGE/Mac.apk.app"
+    ditto "$APP" "$STAGE/Droidmac.app"
     # Cheap insurance that the copy the user actually receives is intact.
-    if ! codesign --verify --deep --strict "$STAGE/Mac.apk.app" 2>/dev/null; then
+    if ! codesign --verify --deep --strict "$STAGE/Droidmac.app" 2>/dev/null; then
         echo "ERROR: the app copied into the DMG does not verify -- refusing to" >&2
         echo "       ship an image whose payload is broken." >&2
         exit 1
@@ -537,7 +537,7 @@ echo "=================================================="
 # reminder is only as good as the person reading it at 1am.
 #
 # Compared against the bundle build_launcher.sh JUST produced, not against
-# /Applications/Mac.apk.app: the installed app can be an older promoted build,
+# /Applications/Droidmac.app: the installed app can be an older promoted build,
 # whose file-set legitimately differs, and that would fail check (a) for a
 # reason that has nothing to do with this release.
 echo

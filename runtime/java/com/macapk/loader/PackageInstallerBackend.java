@@ -1481,7 +1481,7 @@ public final class PackageInstallerBackend {
         return dir;
     }
 
-    /** Where the Mac.apk control panel (Mac.apk.app) may live, in order:
+    /** Where the Mac.apk control panel (Droidmac.app) may live, in order:
      *  MACAPK_CANONICAL_APP (the app stub exports the one it resolved, which
      *  covers any folder Launch Services knows), /Applications, then the
      *  per-user ~/Applications (GitHub #13). The staged shared runtime ships
@@ -1491,9 +1491,9 @@ public final class PackageInstallerBackend {
         java.util.List<File> out = new java.util.ArrayList<>();
         String env = System.getenv("MACAPK_CANONICAL_APP");
         if (env != null && !env.isEmpty()) out.add(new File(env));
-        out.add(new File("/Applications/Mac.apk.app"));
+        out.add(new File("/Applications/Droidmac.app"));
         String home = System.getProperty("user.home");
-        if (home != null && !home.isEmpty()) out.add(new File(home, "Applications/Mac.apk.app"));
+        if (home != null && !home.isEmpty()) out.add(new File(home, "Applications/Droidmac.app"));
         return out;
     }
 

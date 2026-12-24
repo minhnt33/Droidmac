@@ -66,13 +66,13 @@
 // RENDEZVOUS. The broker claims a launchd-declared Mach name with
 // bootstrap_check_in (MACAPK_SYSTEM_NAME, default com.droidmac.system); launchd
 // starts it on the first message. In the product the name is declared by a
-// LaunchAgent registered with SMAppService from inside Mac.apk.app (see
+// LaunchAgent registered with SMAppService from inside Droidmac.app (see
 // docs/cross-process-binder-over-mach_2026-10-30.md); in development and in
 // the gate, a transient agent loaded with `launchctl bootstrap`.
 //
 // CONFIG. Product (no variables): the installed apps in the Mac.apk registry,
 // each started through its own installed stub; launchd starts the broker from
-// Mac.apk.app (Contents/Library/LaunchAgents/com.droidmac.system.plist, an
+// Droidmac.app (Contents/Library/LaunchAgents/com.droidmac.system.plist, an
 // SMAppService agent the "Use Google GMS" switch registers). Development:
 //   MACAPK_BROKER_APKS     ':'-separated APK paths this broker knows (each
 //                          package's base.apk; splits beside it are found the

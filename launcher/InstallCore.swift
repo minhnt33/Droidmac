@@ -4982,13 +4982,13 @@ public final class InstallPipeline {
                     plan.untouchedBundleCount += 1
                     continue
                 }
-                // Mac.apk.app is com.droidmac.launcher and so can never match the
+                // Droidmac.app is com.droidmac.launcher and so can never match the
                 // prefix above -- but assert it separately rather than relying
                 // on that arithmetic surviving the next edit to a bundle id.
                 // Owner, explicitly: "the uninstall runtime button will not
                 // remove the control panel."
                 guard id != "com.droidmac.launcher",
-                      b.lastPathComponent != "Mac.apk.app" else {
+                      b.lastPathComponent != "Droidmac.app" else {
                     plan.refusedBundles.append(b.path); continue
                 }
                 plan.bundles.append(b.path)
@@ -5463,9 +5463,9 @@ private extension InstallOutcome {
 /// all apps installed"*, and, decisively, *"the uninstall runtime button will
 /// not remove the control panel. Just the shared runtime."*
 ///
-/// ## Where it lives, and why it moved out of Mac.apk.app
+/// ## Where it lives, and why it moved out of Droidmac.app
 ///
-/// Before this, the only runtime was `Mac.apk.app/Contents/{Resources,bin,lib}`
+/// Before this, the only runtime was `Droidmac.app/Contents/{Resources,bin,lib}`
 /// and every per-app stub exec'd it from there. That left no way to satisfy the
 /// owner: deleting it deletes part of the control panel, and leaving it makes
 /// Uninstall change nothing a user can observe -- apps keep launching and the
@@ -5505,7 +5505,7 @@ private extension InstallOutcome {
 ///  2. **`uninstall()` also clears the execute bit on the in-bundle payload.**
 ///     This is what makes the button honest for the ~11 bundles ALREADY on this
 ///     machine, whose stub binaries are copies compiled before rule 1 existed
-///     and which still walk to `Mac.apk.app/Contents/Resources/macapk-runtime`.
+///     and which still walk to `Droidmac.app/Contents/Resources/macapk-runtime`.
 ///     Their check is `isExecutableFile`, and `execv` on a non-executable file
 ///     fails with EACCES, so a de-executable-bitted payload cannot be run by
 ///     any stub, old or new. `install()` restores the bit.
@@ -5539,9 +5539,9 @@ public enum RuntimeInstall {
     /// Strip quarantine from the STAGED runtime tree, once per staged build.
     ///
     /// WHY, and why v1.0.1030 did not cover it. Staging copies the payload out
-    /// of Mac.apk.app with `copyfile(COPYFILE_CLONE | COPYFILE_ALL)`, and
+    /// of Droidmac.app with `copyfile(COPYFILE_CLONE | COPYFILE_ALL)`, and
     /// COPYFILE_ALL carries xattrs (the comment at that call says so). When
-    /// Mac.apk.app arrived as a downloaded DMG, every payload FILE carries
+    /// Droidmac.app arrived as a downloaded DMG, every payload FILE carries
     /// com.apple.quarantine even though the bundle itself passed Gatekeeper --
     /// so the staged tree, which is the code every launch actually executes,
     /// is quarantined. `xattr -l` on a bundle directory does not show its
@@ -5769,15 +5769,15 @@ public enum RuntimeInstall {
                 .appendingPathComponent("Contents", isDirectory: true))
         }
         candidates.append(contentsOf: extra)
-        candidates.append(URL(fileURLWithPath: "/Applications/Mac.apk.app/Contents",
+        candidates.append(URL(fileURLWithPath: "/Applications/Droidmac.app/Contents",
                               isDirectory: true))
-        // A per-user install (~/Applications/Mac.apk.app) is a normal place to
+        // A per-user install (~/Applications/Droidmac.app) is a normal place to
         // put an app, and a user who cannot write /Applications has no other.
         // Before this the control panel running from there found no payload of
         // its own (Runtime: Install disabled, "carries no runtime payload"),
         // because the GUI calls state()/install() with no `extra`. GitHub #13.
         candidates.append(FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Applications/Mac.apk.app/Contents", isDirectory: true))
+            .appendingPathComponent("Applications/Droidmac.app/Contents", isDirectory: true))
         // Last, the bundle THIS binary ships in, wherever it was put (any
         // folder, a renamed copy). Only the control panel and the install
         // helper carry Resources/macapk-runtime; a per-app stub's own bundle
@@ -5987,7 +5987,7 @@ public enum RuntimeInstall {
 
         guard let src = sourceContents(extra: extraSources) else {
             return .failed("no Mac.apk runtime payload found. Expected it inside "
-                         + "Mac.apk.app/Contents; reinstall Mac.apk.")
+                         + "Droidmac.app/Contents; reinstall Mac.apk.")
         }
         let fm = FileManager.default
 
@@ -6164,7 +6164,7 @@ public enum RuntimeInstall {
         if !after.stalePayloadFiles.isEmpty {
             return .failed("the runtime staged but "
                          + after.stalePayloadFiles.joined(separator: ", ")
-                         + " does not match what Mac.apk.app ships. Nothing was installed.")
+                         + " does not match what Droidmac.app ships. Nothing was installed.")
         }
         // The STAGED path explicitly, not resolveRuntime(): that honours
         // MACAPK_RUNTIME_ROOT, and an assertion about what we just wrote must
@@ -6176,7 +6176,7 @@ public enum RuntimeInstall {
         }
         try? fm.removeItem(at: removedMarkerURL)
         // The tree is in place: bring the broker back on it (started by launchd
-        // from the SAME Mac.apk.app, so it is the new build's SystemServer).
+        // from the SAME Droidmac.app, so it is the new build's SystemServer).
         StaleBackground.restartBroker(wasRunning: stoppedBackground.brokerWasRunning, log: log)
 
         let id = buildId(at: stagedRoot) ?? "unknown"
@@ -6259,7 +6259,7 @@ public enum RuntimeInstall {
                 if chmod(p.path, 0o644) == 0 {
                     neutralized += 1
                 } else {
-                    problems.append("could not disable \(rel) inside Mac.apk.app ("
+                    problems.append("could not disable \(rel) inside Droidmac.app ("
                                   + String(cString: strerror(errno))
                                   + "); apps installed before this build may still launch")
                 }
@@ -6299,7 +6299,7 @@ public enum RuntimeInstall {
     /// `macapk-installhelper runtime-install` (the same `install()` below), and
     /// this stays because a build is not the only way a bundle's payload
     /// changes: `runtime/scripts/build.sh`'s `sync_payload_into` refreshes live
-    /// bundles in place, and a machine can acquire a newer Mac.apk.app without
+    /// bundles in place, and a machine can acquire a newer Droidmac.app without
     /// this repo's build script running at all.
     ///
     /// It NEVER runs when the user pressed Uninstall. That is the one rule that
@@ -6330,7 +6330,7 @@ public enum RuntimeInstall {
         let st = state(extraSources: extraSources)
         if st.installed && !st.isStale { return resolveRuntime() }
         if !st.sourceAvailable {
-            log?("[runtime] no payload to stage from (Mac.apk.app not found)")
+            log?("[runtime] no payload to stage from (Droidmac.app not found)")
             return resolveRuntime()
         }
         let why: String
@@ -6542,7 +6542,7 @@ enum StaleBackground {
 /// is installed.
 ///
 /// WHY. Each generated `<Label>.app` carries its OWN copy of the stub
-/// template (`Mac.apk.app/Contents/Resources/appstub/MacApkAppStub`),
+/// template (`Droidmac.app/Contents/Resources/appstub/MacApkAppStub`),
 /// renamed to the bundle's `CFBundleExecutable` and frozen at install time.
 /// Updating Mac.apk refreshed the shared runtime (`RuntimeInstall.ensureStaged`
 /// self-heals on every launch) but nothing refreshed that copy, so after an

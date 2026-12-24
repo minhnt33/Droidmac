@@ -258,7 +258,7 @@ add_executable(macapk-runtime ${MACAPK_RUNTIME_SOURCES})
 # Measured 2026-08-24 with debug/camtest installed to /Applications: auth status
 # was NotDetermined, requestAccessForMediaType was genuinely called, and the
 # completion handler returned DENIED immediately with no dialog ever shown. The
-# same APK launched from Mac.apk.app worked -- because there the runtime sits at
+# same APK launched from Droidmac.app worked -- because there the runtime sits at
 # Contents/Resources/macapk-runtime, INSIDE a bundle that has the keys.
 # That asymmetry is exactly the "worked before, errors now, never prompted" report.
 #

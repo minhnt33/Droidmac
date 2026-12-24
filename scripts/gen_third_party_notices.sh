@@ -2,7 +2,7 @@
 # gen_third_party_notices.sh <out-file>
 #
 # Assemble THIRD_PARTY_NOTICES.txt: the licence and attribution of every
-# third-party component that SHIPS inside Mac.apk.app -- the redistribution
+# third-party component that SHIPS inside Droidmac.app -- the redistribution
 # obligation the DMG carries. Each component's text comes from its OWN source
 # tree where that is a plain file (ANGLE, MoltenVK, Vulkan headers, Capstone,
 # libpng and Brotli from the Homebrew kegs), from pinned upstream license/notice

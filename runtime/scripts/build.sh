@@ -650,7 +650,7 @@ echo "[build] build-id: $(tr '\n' ' ' < "$BUILD/build-id.txt")"
 # canonical installed app. Per-file ditto: new inode every time
 # (kernel signature cache safe; a RUNNING copy keeps its old files), mtimes
 # preserved so the -nt guard makes a no-op rebuild sync nothing.
-# build_dist.sh is unaffected: it re-copies build/Mac.apk.app fresh into
+# build_dist.sh is unaffected: it re-copies build/Droidmac.app fresh into
 # build/dist/ and signs there. Opt out for a deliberate old-bundle A/B:
 # MACAPK_NO_BUNDLE_SYNC=1 (scripts/rebuild_and_run.sh sets it, because it
 # atomically promotes the whole bundle itself right afterwards).
@@ -665,8 +665,8 @@ echo "[build] build-id: $(tr '\n' ' ' < "$BUILD/build-id.txt")"
 # nothing audited afterwards.
 #
 # MEASURED 2026-08-19 on this machine, before the fix: `otool -L
-# /Applications/Mac.apk.app/Contents/Resources/macapk-runtime` showed both
-# Homebrew JVM paths, and `scripts/audit_bundle_deps.sh /Applications/Mac.apk.app`
+# /Applications/Droidmac.app/Contents/Resources/macapk-runtime` showed both
+# Homebrew JVM paths, and `scripts/audit_bundle_deps.sh /Applications/Droidmac.app`
 # exited 1 with two EXTERNAL lines. That bundle would not have run on a Mac
 # without Homebrew, and no instrument said so -- the same blind spot as the
 # Dock-launch PATH bug, invisible here precisely because Homebrew IS installed.
@@ -791,12 +791,12 @@ relink_and_audit() {
 #   * never from a tree that lacks what is already installed
 #     (MACAPK_FORCE_INSTALL=1 overrides).
 # A skipped mirror never fails the build. The tree-local dev bundle
-# (build/Mac.apk.app) is this tree's own and is always refreshed.
+# (build/Droidmac.app) is this tree's own and is always refreshed.
 . "$RT_DIR/../scripts/install_guard.sh"
 CANON_SYNC_OK=0
 if [[ "${MACAPK_NO_BUNDLE_SYNC:-0}" != "1" ]]; then
     PROJ_TOP="$(cd -- "$RT_DIR/.." >/dev/null 2>&1 && pwd)"
-    CANON_APP="${MACAPK_CANONICAL_APP:-/Applications/Mac.apk.app}"
+    CANON_APP="${MACAPK_CANONICAL_APP:-/Applications/Droidmac.app}"
     if [[ ! -x "$CANON_APP/Contents/MacOS/MacApk" ]]; then
         :   # nothing installed: sync_payload_into would skip it anyway
     elif [[ "${MACAPK_BUNDLE_SYNC:-0}" != "1" ]] && ! ig_is_primary "$PROJ_TOP"; then
@@ -815,8 +815,8 @@ if [[ "${MACAPK_NO_BUNDLE_SYNC:-0}" != "1" ]]; then
     fi
 fi
 if [[ "${MACAPK_NO_BUNDLE_SYNC:-0}" != "1" ]]; then
-    DEV_CONTENTS="$RT_DIR/../build/Mac.apk.app/Contents"
-    CANON_CONTENTS="${MACAPK_CANONICAL_APP:-/Applications/Mac.apk.app}/Contents"
+    DEV_CONTENTS="$RT_DIR/../build/Droidmac.app/Contents"
+    CANON_CONTENTS="${MACAPK_CANONICAL_APP:-/Applications/Droidmac.app}/Contents"
     sync_payload_into "$DEV_CONTENTS"
     [[ "$SYNCED_THIS" -gt 0 ]] && relink_and_audit "$DEV_CONTENTS" "dev bundle"
     if [[ "$CANON_SYNC_OK" -eq 1 ]]; then

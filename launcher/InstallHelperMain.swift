@@ -196,7 +196,7 @@ struct InstallHelperMain {
             // exercised end to end on a machine holding the owner's real
             // library, and "we never test it" is not an acceptable answer for
             // the most destructive action in the product. The gate asserts the
-            // targeting -- throwaway present, Mac.apk.app absent, every target
+            // targeting -- throwaway present, Droidmac.app absent, every target
             // independently re-verified as com.droidmac.app.* -- which is where
             // a bug here would actually live. The per-app REMOVAL primitive is
             // separately covered by A10b.
@@ -576,7 +576,7 @@ struct InstallHelperMain {
         }
     }
 
-    /// The runtime ships beside this helper inside Mac.apk.app. Resolving
+    /// The runtime ships beside this helper inside Droidmac.app. Resolving
     /// relative to our OWN binary rather than by bundle id means the helper
     /// always drives the runtime it was built with -- the same reason the
     /// per-app stub resolves by path first.

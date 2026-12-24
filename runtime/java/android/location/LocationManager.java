@@ -481,7 +481,7 @@ public class LocationManager {
         boolean want = false;
         int level = PERMISSION_NONE;
         // Who wants fixes is decided first: asking macOS about authorization
-        // starts the Mac.apk Location helper, which an app with nothing
+        // starts the Droidmac Location helper, which an app with nothing
         // registered (a removeUpdates, a test provider) must not do.
         for (Registration r : sRegistrations) {
             if (r.host() && !PASSIVE_PROVIDER.equals(r.provider)) { want = true; break; }

@@ -1,4 +1,4 @@
-// LocationHelperMain.swift -- "Mac.apk Location", the process that talks to
+// LocationHelperMain.swift -- "Droidmac Location", the process that talks to
 // CoreLocation on behalf of every Android app's runtime (2026-10-06).
 //
 // WHY A SEPARATE APP. macOS shows its Location Services prompt only for a
@@ -23,7 +23,7 @@
 //                           <speedAcc> <course> <courseAcc> <timeMs> <0|1 simulated>
 //                       cached none | cached <same 12 fields as fix>
 //                       error <CLError code>
-// macOS asks once for "Mac.apk Location" (the identity locationd keys it by is
+// macOS asks once for "Droidmac Location" (the identity locationd keys it by is
 // this bundle's), and Mac.apk's own per-app dialog stays in front of it.
 // It exits when its stdin closes, i.e. when the runtime that started it dies.
 

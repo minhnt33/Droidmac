@@ -65,7 +65,7 @@ public final class MacApkSkia {
             candidates.add("Contents/Resources/libskiko-macos-arm64.dylib");
             candidates.add("thirdparty/skia-prebuilt/lib/libskiko-macos-arm64.dylib");
             candidates.add("runtime/build/bin/libskiko-macos-arm64.dylib");
-            candidates.add("/Applications/Mac.apk.app/Contents/Resources/libskiko-macos-arm64.dylib");
+            candidates.add("/Applications/Droidmac.app/Contents/Resources/libskiko-macos-arm64.dylib");
 
             for (String path : candidates) {
                 if (path == null || path.isEmpty()) continue;

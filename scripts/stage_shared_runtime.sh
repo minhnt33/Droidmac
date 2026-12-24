@@ -19,7 +19,7 @@
 # SYMLINK to
 #     ~/Library/Application Support/Droidmac/runtime/Resources/macapk-runtime
 # (RuntimeInstall.stagedRoot), never to anything in this repo and never to the
-# copy inside Mac.apk.app. runtime/scripts/build.sh does not stage it directly,
+# copy inside Droidmac.app. runtime/scripts/build.sh does not stage it directly,
 # so it has no business deciding what the machine's ONE shared runtime is.
 # Whoever promotes, stages.
 # ⚠ CORRECTED 2026-10-07: this used to say build.sh "does not promote". It DOES

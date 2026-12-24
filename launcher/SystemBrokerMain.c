@@ -32,7 +32,7 @@ int main(void) {
         fprintf(stderr, "[macapk-system] cannot resolve own path\n");
         return 1;
     }
-    // Mac.apk.app dragged to the Trash: whatever macOS still has registered,
+    // Droidmac.app dragged to the Trash: whatever macOS still has registered,
     // a broker running from the Trash would keep starting apps for an app the
     // user removed. Refuse to serve; launchd stops asking once the item is gone.
     if (strstr(real, "/.Trash/") != NULL) {
