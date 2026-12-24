@@ -47,8 +47,10 @@ done
 body="$(awk '/P3-CAPTURE handler begin/{f=1;next}/P3-CAPTURE handler end/{f=0}f' "$hdr")"
 stripped="$(echo "$body" | sed 's/^[[:space:]]*//')"
 expected='inline void signal_handler(int sig) {
+const int saved_errno = errno;
 pending_signal() = sig;
 (void)write(wake_write_fd(), "x", 1);
+errno = saved_errno;
 }'
 if [ "$stripped" = "$expected" ]; then ok "handler body is only the flag store and write(2)"; else bad "handler body differs: $stripped"; fi
 if echo "$body" | grep -Eq 'NS|CG[A-Z]|objc|dispatch_|\[|fprintf|malloc'; then bad "handler references ObjC/CG/AppKit symbol"; else ok "handler has no ObjC/CG/AppKit symbol"; fi

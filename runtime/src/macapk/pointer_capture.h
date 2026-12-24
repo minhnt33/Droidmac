@@ -8,6 +8,7 @@
 #pragma once
 
 #include <atomic>
+#include <cerrno>
 #include <csignal>
 #include <cstdio>
 #include <fcntl.h>
@@ -68,8 +69,10 @@ inline struct sigaction& old_action(int sig) {
 
 // P3-CAPTURE handler begin
 inline void signal_handler(int sig) {
+    const int saved_errno = errno;
     pending_signal() = sig;
     (void)write(wake_write_fd(), "x", 1);
+    errno = saved_errno;
 }
 // P3-CAPTURE handler end
 
