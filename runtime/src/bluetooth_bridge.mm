@@ -191,7 +191,7 @@ void RegisterBluetoothBridgeMethods(JNIEnv* e){
     // lacks the class (stale framework vs newer runtime) must only leave the bridge
     // unavailable; BluetoothBridge.available() already treats UnsatisfiedLinkError as "off".
     if(!c||!onScan||!onGatt||e->RegisterNatives(c,methods,sizeof(methods)/sizeof(methods[0]))!=JNI_OK){if(e->ExceptionCheck())e->ExceptionClear();std::fprintf(stderr,"[W] Bluetooth: central JNI bridge not registered; Bluetooth stays unavailable\n");return;}
-    e->DeleteLocalRef(c);queue=dispatch_queue_create("org.macapk.bluetooth.central",DISPATCH_QUEUE_SERIAL);
+    e->DeleteLocalRef(c);queue=dispatch_queue_create("com.droidmac.bluetooth.central",DISPATCH_QUEUE_SERIAL);
 }
 } // namespace macapk::bluetooth
 

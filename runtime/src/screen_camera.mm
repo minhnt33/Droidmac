@@ -219,7 +219,7 @@ namespace {
 // on every stop; a start whose generation is stale abandons itself.
 dispatch_queue_t ControlQueue() {
     static dispatch_queue_t queue =
-        dispatch_queue_create("org.macapk.screen-camera.control", DISPATCH_QUEUE_SERIAL);
+        dispatch_queue_create("com.droidmac.screen-camera.control", DISPATCH_QUEUE_SERIAL);
     return queue;
 }
 int gSessions = 0;               // running camera sessions that may composite (control queue)
@@ -289,7 +289,7 @@ void StartCapture(uint64_t generation, SCShareableContent* content) {
     gStream = [[SCStream alloc] initWithFilter:filter configuration:config delegate:gFeed];
     NSError* error = nil;
     dispatch_queue_t frames =
-        dispatch_queue_create("org.macapk.screen-camera.frames", DISPATCH_QUEUE_SERIAL);
+        dispatch_queue_create("com.droidmac.screen-camera.frames", DISPATCH_QUEUE_SERIAL);
     if (![gStream addStreamOutput:gFeed type:SCStreamOutputTypeScreen
                sampleHandlerQueue:frames error:&error]) {
         std::fprintf(stderr, "[W] screen-camera: could not receive screen frames: %s\n",

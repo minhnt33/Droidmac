@@ -4,7 +4,7 @@
 <dict>
   <!-- EMBEDDED into macapk-runtime's __TEXT,__info_plist at link time.
        See runtime/CMakeLists.txt for why this cannot live in a bundle plist. -->
-  <key>CFBundleIdentifier</key><string>org.macapk.runtime</string>
+  <key>CFBundleIdentifier</key><string>com.droidmac.runtime</string>
   <key>CFBundleName</key><string>Mac.apk</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>
   <key>NSCameraUsageDescription</key><string>An Android app running in Mac.apk is requesting camera access.</string>

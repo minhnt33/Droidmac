@@ -137,9 +137,9 @@ MacApkPeripheralAdvertisement* advertising;
 void initializeQueues() {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        radioQueue = dispatch_queue_create("org.macapk.bluetooth.peripheral", DISPATCH_QUEUE_SERIAL);
+        radioQueue = dispatch_queue_create("com.droidmac.bluetooth.peripheral", DISPATCH_QUEUE_SERIAL);
         dispatch_queue_set_specific(radioQueue, &queueKey, &queueKey, nullptr);
-        callbackQueue = dispatch_queue_create("org.macapk.bluetooth.peripheral.callbacks", DISPATCH_QUEUE_SERIAL);
+        callbackQueue = dispatch_queue_create("com.droidmac.bluetooth.peripheral.callbacks", DISPATCH_QUEUE_SERIAL);
         servers = [NSMutableDictionary dictionary];
         serviceOwners = [NSMapTable mapTableWithKeyOptions:NSPointerFunctionsStrongMemory|NSPointerFunctionsObjectPointerPersonality valueOptions:NSPointerFunctionsStrongMemory];
         characteristicOwners = [NSMapTable mapTableWithKeyOptions:NSPointerFunctionsStrongMemory|NSPointerFunctionsObjectPointerPersonality valueOptions:NSPointerFunctionsStrongMemory];

@@ -64,7 +64,7 @@
 // Play services' checkin).
 //
 // RENDEZVOUS. The broker claims a launchd-declared Mach name with
-// bootstrap_check_in (MACAPK_SYSTEM_NAME, default org.macapk.system); launchd
+// bootstrap_check_in (MACAPK_SYSTEM_NAME, default com.droidmac.system); launchd
 // starts it on the first message. In the product the name is declared by a
 // LaunchAgent registered with SMAppService from inside Mac.apk.app (see
 // docs/cross-process-binder-over-mach_2026-10-30.md); in development and in
@@ -72,7 +72,7 @@
 //
 // CONFIG. Product (no variables): the installed apps in the Mac.apk registry,
 // each started through its own installed stub; launchd starts the broker from
-// Mac.apk.app (Contents/Library/LaunchAgents/org.macapk.system.plist, an
+// Mac.apk.app (Contents/Library/LaunchAgents/com.droidmac.system.plist, an
 // SMAppService agent the "Use Google GMS" switch registers). Development:
 //   MACAPK_BROKER_APKS     ':'-separated APK paths this broker knows (each
 //                          package's base.apk; splits beside it are found the
@@ -107,7 +107,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 public final class SystemServer {
-    public static final String DEFAULT_NAME = "org.macapk.system";
+    public static final String DEFAULT_NAME = "com.droidmac.system";
     static final String DESCRIPTOR = "android.app.IMacApkSystem";
     static final String THREAD_DESCRIPTOR = "android.app.IMacApkApplicationThread";
     static final int TX_REGISTER = IBinder.FIRST_CALL_TRANSACTION;

@@ -417,6 +417,6 @@ void RegisterUserVerificationNativeMethods(JNIEnv* e){
         {(char*)"nativeBeginKeyOperation",(char*)"(Ljava/lang/Object;)V",(void*)BeginKeyOperation},
         {(char*)"nativeConsumeAuthorization",(char*)"(Ljava/lang/Object;ZII)Z",(void*)ConsumeAuthorization}};
     if(!uvCompleted||e->RegisterNatives(c,methods,sizeof(methods)/sizeof(methods[0]))!=JNI_OK){if(e->ExceptionCheck())e->ExceptionDescribe();std::fprintf(stderr,"[W] user verification natives not registered\n");return;}
-    e->DeleteLocalRef(c);uvQueue=dispatch_queue_create("org.macapk.user-verification",DISPATCH_QUEUE_SERIAL);
+    e->DeleteLocalRef(c);uvQueue=dispatch_queue_create("com.droidmac.user-verification",DISPATCH_QUEUE_SERIAL);
 }
 } // namespace macapk

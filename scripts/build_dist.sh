@@ -384,21 +384,21 @@ fi
 # OurFamilyWizard 2026.11.1: tccd logged "Prompting policy for hardened
 # runtime; service: kTCCServiceCamera requires entitlement
 # com.apple.security.device.camera but it is missing for responsible=
-# {identifier=org.macapk.appstub ...}" (and the same for kTCCServiceMicrophone
+# {identifier=com.droidmac.appstub ...}" (and the same for kTCCServiceMicrophone
 # / device.audio-input), the app never appeared under Privacy & Security, and
 # its camera open timed out. Same failure, same fix, as the Location helper
 # below. build_launcher.sh's dev stub is signed WITHOUT --options runtime, so
 # dev builds never showed it.
-[ -f "$RES/appstub/MacApkAppStub" ]  && sign "$RES/appstub/MacApkAppStub" --entitlements "$ENT" --identifier org.macapk.appstub
+[ -f "$RES/appstub/MacApkAppStub" ]  && sign "$RES/appstub/MacApkAppStub" --entitlements "$ENT" --identifier com.droidmac.appstub
 [ -f "$BIN/macapk-elfexec" ]         && sign "$BIN/macapk-elfexec" --entitlements "$ENT"
 [ -f "$BIN/macapk-installhelper" ]   && sign "$BIN/macapk-installhelper"
 # "Mac.apk Location" (launcher/LocationHelperMain.swift): a nested app that must
 # keep the location entitlement, or TCC refuses it without a prompt.
 [ -d "$APP/Contents/Helpers/Mac.apk Location.app" ] && \
-    sign "$APP/Contents/Helpers/Mac.apk Location.app" --entitlements "$ENT" --identifier org.macapk.location
+    sign "$APP/Contents/Helpers/Mac.apk Location.app" --entitlements "$ENT" --identifier com.droidmac.location
 # The system broker (SMAppService agent's BundleProgram) hosts a JVM: $ENT.
 [ -f "$APP/Contents/Helpers/macapk-system" ] && \
-    sign "$APP/Contents/Helpers/macapk-system" --entitlements "$ENT" --identifier org.macapk.system
+    sign "$APP/Contents/Helpers/macapk-system" --entitlements "$ENT" --identifier com.droidmac.system
 sign "$RES/macapk-runtime" --entitlements "$ENT"
 [ -f "$BIN/macapk-translator" ] && sign "$BIN/macapk-translator" --entitlements "$ENT"
 # 5d. seal the whole bundle last (entitlements on the launcher executable too)

@@ -79,8 +79,8 @@ NSString* const kConcealedType = @"org.nspasteboard.ConcealedType";
 // it (ClipboardService's primaryClipUid/mPrimaryClipPackage, which decides
 // whether reading it is "another app's clip") and the ClipDescription label.
 // Another Mac.apk app, or this app after a restart, reads them back.
-NSString* const kSourceType = @"org.macapk.android.clip.source";
-NSString* const kLabelType  = @"org.macapk.android.clip.label";
+NSString* const kSourceType = @"com.droidmac.android.clip.source";
+NSString* const kLabelType  = @"com.droidmac.android.clip.label";
 
 // Bit layout shared with ClipboardManager.MacApkHostPasteboard.TYPE_*.
 enum : jint {

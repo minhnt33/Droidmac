@@ -115,15 +115,15 @@ struct MacApkLauncherApp: App {
         // An app stub's request (AppStubMain SystemBrokerCheck): register the
         // system broker's background item and quit, with no window. Only this
         // bundle can, because SMAppService finds the agent plist in the CALLER's
-        // own bundle (Contents/Library/LaunchAgents/org.macapk.system.plist).
+        // own bundle (Contents/Library/LaunchAgents/com.droidmac.system.plist).
         if CommandLine.arguments.contains("--ensure-system-broker") {
             let gms = FileManager.default.homeDirectoryForCurrentUser
                 .appendingPathComponent("Library/Application Support/Droidmac/use-google-gms")
             if FileManager.default.fileExists(atPath: gms.path) {
-                let item = SMAppService.agent(plistName: "org.macapk.system.plist")
+                let item = SMAppService.agent(plistName: "com.droidmac.system.plist")
                 if item.status != .enabled && item.status != .requiresApproval {
                     do { try item.register() }
-                    catch { FileHandle.standardError.write("register org.macapk.system failed: \(error)\n".data(using: .utf8)!) }
+                    catch { FileHandle.standardError.write("register com.droidmac.system failed: \(error)\n".data(using: .utf8)!) }
                 }
             }
             exit(0)
@@ -407,7 +407,7 @@ enum LauncherSettings {
     /// Keys are namespaced so they cannot collide with any framework
     /// default that happens to share a short name.
     private static func defaultsKey(_ key: String) -> String {
-        "org.macapk.launcher.\(key)"
+        "com.droidmac.launcher.\(key)"
     }
 
     static let kAndroidRoot = "androidRoot"
@@ -3104,7 +3104,7 @@ struct LauncherView: View {
     // declares a type for the .apk extension, LaunchServices can make THAT
     // type canonical for the extension (measured: org.polyrun.apk on the dev
     // machine), so a double-clicked .apk carries the foreign UTI and our
-    // default for org.macapk.apk is never consulted. Reported on macOS 27: the
+    // default for com.droidmac.apk is never consulted. Reported on macOS 27: the
     // files kept opening in Keka and Mac.apk was missing from Open With, which
     // is only possible when the file's type is not one we declare. The button reported success and nothing changed, while Get
     // Info > "Change All..." (which sets the default for the file's REAL type)
@@ -3127,8 +3127,8 @@ struct LauncherView: View {
             seen.insert(t.identifier)
             out.append(t)
         }
-        for id in ["org.macapk.apk", "org.macapk.apkm", "org.macapk.xapk",
-                   "org.macapk.apks", "org.macapk.apkx"] {
+        for id in ["com.droidmac.apk", "com.droidmac.apkm", "com.droidmac.xapk",
+                   "com.droidmac.apks", "com.droidmac.apkx"] {
             add(UTType(id))
         }
         for ext in kSupportedApkExtensions.sorted() {
@@ -3147,7 +3147,7 @@ struct LauncherView: View {
     private func refreshDefaultHandlerSummary() -> (mine: Int, total: Int) {
         // Per extension: the type a file with that extension is given on this
         // Mac (the preferred type for the tag), and who opens it. That is the
-        // question a Finder double-click asks, unlike "who opens org.macapk.apk",
+        // question a Finder double-click asks, unlike "who opens com.droidmac.apk",
         // which can be answered "Droidmac" while every .apk opens in Keka.
         let exts = kSupportedApkExtensions.sorted()
         let me = Bundle.main.bundleURL.resolvingSymlinksInPath()
@@ -4042,11 +4042,11 @@ struct LauncherView: View {
     }
 
     /// The Mac.apk system broker, an SMAppService LaunchAgent inside this bundle
-    /// (Contents/Library/LaunchAgents/org.macapk.system.plist -> Helpers/
+    /// (Contents/Library/LaunchAgents/com.droidmac.system.plist -> Helpers/
     /// macapk-system). It exists only while "Use Google GMS" is on: registered
     /// here when it is turned on, unregistered when it is turned off. macOS shows
     /// it in System Settings > General > Login Items; launchd starts it on demand.
-    private static let systemBroker = SMAppService.agent(plistName: "org.macapk.system.plist")
+    private static let systemBroker = SMAppService.agent(plistName: "com.droidmac.system.plist")
     @State private var brokerStatusText: String = Self.describeBroker()
 
     private func setSystemBroker(enabled: Bool) {
@@ -4067,8 +4067,8 @@ struct LauncherView: View {
     /// "Use Google GMS" ON means the background item must be registered: the
     /// switch registers it only at the moment it is flipped, so a switch turned
     /// on before the item existed, a reinstalled Mac.apk, or a failed register
-    /// left the file ON and launchd with no `org.macapk.system` -- every app then
-    /// logged "broker org.macapk.system not found" and saw no Play services.
+    /// left the file ON and launchd with no `com.droidmac.system` -- every app then
+    /// logged "broker com.droidmac.system not found" and saw no Play services.
     /// Runs when the panel appears and before every app launch; registering an
     /// already-enabled item is skipped, and a refusal is logged, not fatal.
     private func ensureSystemBrokerMatchesSwitch() {
@@ -4394,7 +4394,7 @@ struct LauncherView: View {
             "CFBundleName": displayLabel,
             "CFBundleDisplayName": displayLabel,
             "CFBundleExecutable": linkName,
-            "CFBundleIdentifier": "org.macapk.run",
+            "CFBundleIdentifier": "com.droidmac.run",
             "CFBundlePackageType": "APPL",
         ]
         do {
@@ -4627,7 +4627,7 @@ struct LauncherView: View {
 
         // Buffer queue serializes access to the partial-line buffers from
         // the readability handler threads.
-        let bufferQueue = DispatchQueue(label: "org.macapk.launcher.log")
+        let bufferQueue = DispatchQueue(label: "com.droidmac.launcher.log")
         var stderrBuffer = Data()
         var stdoutBuffer = Data()
         let drain: (inout Data, Data) -> Void = { buffer, newData in

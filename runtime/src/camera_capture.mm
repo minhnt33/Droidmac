@@ -486,7 +486,7 @@ MacapkCamSession* macapk_cam_open(int index) {
             (id)kCVPixelBufferPixelFormatTypeKey : @(wanted_pixel_format()),
         };
 
-        s->queue = dispatch_queue_create("org.macapk.camera",
+        s->queue = dispatch_queue_create("com.droidmac.camera",
                                          DISPATCH_QUEUE_SERIAL);
         s->delegate = [[MacapkCamDelegate alloc] init];
         s->delegate.owner = s;

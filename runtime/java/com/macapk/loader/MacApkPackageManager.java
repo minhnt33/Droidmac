@@ -4278,7 +4278,7 @@ public final class MacApkPackageManager extends PackageManager {
      *  The location runtime permission left the declared == held rule the way
      *  the storage family did at S5, with TWO grants behind it, because macOS
      *  authorizes location for Mac.apk as a WHOLE (locationd keys the client by
-     *  the shared runtime's signing identifier, org.macapk.runtime -- measured
+     *  the shared runtime's signing identifier, com.droidmac.runtime -- measured
      *  in locationd's log on 2026-10-05), so one "Allow" there would otherwise
      *  hand every installed app's ad SDK the user's location:
      *    1. the PER-APP Android grant: the token macapk-installhelper's

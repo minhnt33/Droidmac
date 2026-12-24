@@ -4945,7 +4945,7 @@ public final class InstallPipeline {
     public struct BulkUninstallPlan {
         public var packages: [String] = []
         /// `.app` bundles that will be removed. Every entry has passed the
-        /// `org.macapk.app.` identifier guard.
+        /// `com.droidmac.app.` identifier guard.
         public var bundles: [String] = []
         /// `.app` bundles in a bundle folder that carry our prefix but are
         /// refused anyway (belt and braces around the control panel).
@@ -4978,16 +4978,16 @@ public final class InstallPipeline {
                 // ⚠ THE ONE GUARD between a bug in this dialog and the user's
                 // /Applications. Only bundles WE generated carry this prefix.
                 guard let id = InstallPipeline.bundleIdentifier(of: b),
-                      id.hasPrefix("org.macapk.app.") else {
+                      id.hasPrefix("com.droidmac.app.") else {
                     plan.untouchedBundleCount += 1
                     continue
                 }
-                // Mac.apk.app is org.macapk.launcher and so can never match the
+                // Mac.apk.app is com.droidmac.launcher and so can never match the
                 // prefix above -- but assert it separately rather than relying
                 // on that arithmetic surviving the next edit to a bundle id.
                 // Owner, explicitly: "the uninstall runtime button will not
                 // remove the control panel."
-                guard id != "org.macapk.launcher",
+                guard id != "com.droidmac.launcher",
                       b.lastPathComponent != "Mac.apk.app" else {
                     plan.refusedBundles.append(b.path); continue
                 }
@@ -5074,7 +5074,7 @@ public final class InstallPipeline {
         var bytes: Int64 = 0
         do {
             for b in Paths.bundleCandidates() {
-                guard let id = bundleIdentifier(of: b), id.hasPrefix("org.macapk.app.")
+                guard let id = bundleIdentifier(of: b), id.hasPrefix("com.droidmac.app.")
                 else { continue }
                 count += 1
                 bytes += RuntimeInstall.directoryBytes(b)
@@ -5354,7 +5354,7 @@ public final class InstallPipeline {
     ///
     /// Four gates, all of which must pass before a bundle is adoptable, so a
     /// stray .app can never synthesise an "installed" answer:
-    ///  1. `CFBundleIdentifier` starts with `org.macapk.app.` -- we made it;
+    ///  1. `CFBundleIdentifier` starts with `com.droidmac.app.` -- we made it;
     ///  2. `MacapkPackage` names a package;
     ///  3. `Contents/android/data/data/<dir>/meta.json` exists -- the runtime
     ///     writes that file only after a COMPLETED unpack, so this is the same
@@ -5376,7 +5376,7 @@ public final class InstallPipeline {
         var out: [UnregisteredBundle] = []
         for b in kids.sorted(by: { $0.lastPathComponent < $1.lastPathComponent })
         where b.pathExtension == "app" {
-            guard let id = bundleIdentifier(of: b), id.hasPrefix("org.macapk.app.") else { continue }
+            guard let id = bundleIdentifier(of: b), id.hasPrefix("com.droidmac.app.") else { continue }
             guard let plist = infoPlist(of: b),
                   let pkg = plist["MacapkPackage"] as? String, !pkg.isEmpty else { continue }
             let dd = b.appendingPathComponent("Contents/android/data/data")
@@ -6422,7 +6422,7 @@ public enum RuntimeInstall {
 /// its broker are the ones being waited on. `MACAPK_KEEP_BACKGROUND=1` skips
 /// the whole thing, for an A/B that wants the old processes alive.
 enum StaleBackground {
-    static let brokerLabel = "org.macapk.system"
+    static let brokerLabel = "com.droidmac.system"
 
     struct Outcome { var brokerWasRunning = false; var stopped: [pid_t] = [] }
 

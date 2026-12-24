@@ -377,7 +377,7 @@ private func ownExecutableURL() -> URL {
 // LaunchServices delivers a URL (a kAEGetURL Apple Event) to the RUNNING copy
 // of an app only when it knows that copy as this bundle. A runtime started
 // from the Mac.apk window runs under the run-wrapper's identity
-// (org.macapk.run, MacApkLauncherApp.makeRunWrapperExecPath), so a browser
+// (com.droidmac.run, MacApkLauncherApp.makeRunWrapperExecPath), so a browser
 // redirect such as an Epic sign-in's `eos.<id>://epic/auth?code=...` launches
 // THIS stub instead and the event is addressed to the stub's process. The stub
 // then finds the run lock held and exits, which used to drop the URL: the
@@ -700,7 +700,7 @@ struct AppStubMain {
         //    Mac.apk.app itself still resolves the way it always did:
         //    MACAPK_CANONICAL_APP -> /Applications -> LaunchServices (a
         //    fallback only, because LS has been observed carrying stale
-        //    org.macapk.launcher registrations pointing at deleted checkouts).
+        //    com.droidmac.launcher registrations pointing at deleted checkouts).
         //
         //    ⚠ THE COMMENT ABOVE DESCRIBED AN ORDER THE CODE DID NOT HAVE
         //    (fixed 2026-08-19). `RuntimeInstall.sourceContents` ranks the
@@ -729,7 +729,7 @@ struct AppStubMain {
         let canonicalHasPayload = RuntimeInstall.sourceContents() != nil
         if !canonicalHasPayload,
            let ls = NSWorkspace.shared.urlForApplication(
-                withBundleIdentifier: "org.macapk.launcher") {
+                withBundleIdentifier: "com.droidmac.launcher") {
             appCandidates.append(ls.appendingPathComponent("Contents", isDirectory: true))
         }
         let sourceContents = RuntimeInstall.sourceContents(extra: appCandidates)
@@ -1198,7 +1198,7 @@ struct AppStubMain {
         //    start it once Mac.apk.app has registered it as a background item,
         //    and an app opened from the Dock never passes through the control
         //    panel that registers it. So with "Use Google GMS" on and launchd
-        //    holding no org.macapk.system, ask Mac.apk.app to register it (a
+        //    holding no com.droidmac.system, ask Mac.apk.app to register it (a
         //    hidden, windowless instance: --ensure-system-broker) before this
         //    app starts asking for the services. Bounded and never fatal.
         if ProcessInfo.processInfo.environment["MACAPK_SERVICE_HOST"] == nil,
@@ -1467,7 +1467,7 @@ enum EarlyCheckIn {
 /// switch is on and launchd does not, Mac.apk.app registers it (SMAppService can
 /// only be driven from the bundle that ships the agent plist).
 enum SystemBrokerCheck {
-    static let label = "org.macapk.system"
+    static let label = "com.droidmac.system"
 
     static var switchOn: Bool {
         let f = FileManager.default.homeDirectoryForCurrentUser
@@ -1475,7 +1475,7 @@ enum SystemBrokerCheck {
         return FileManager.default.fileExists(atPath: f.path)
     }
 
-    /// `launchctl print gui/<uid>/org.macapk.system` succeeds only for a job
+    /// `launchctl print gui/<uid>/com.droidmac.system` succeeds only for a job
     /// launchd knows (registered, running or not).
     static var registered: Bool {
         let p = Process()

@@ -2662,7 +2662,7 @@ public final class MediaStoreProvider extends android.content.ContentProvider {
      *  file never does. (macOS keeps xattrs across rename, and APFS/HFS+ store
      *  them; a volume without xattr support loses only this recovery, and the
      *  index alone then decides, as before.) */
-    static final String PHOTOS_OWNER_XATTR = "org.macapk.photos.id";
+    static final String PHOTOS_OWNER_XATTR = "com.droidmac.photos.id";
     private static final java.util.concurrent.atomic.AtomicBoolean sTagWarned =
         new java.util.concurrent.atomic.AtomicBoolean();
 

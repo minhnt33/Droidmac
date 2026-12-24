@@ -30,7 +30,7 @@
 #   4. delete the source copy so exactly one Mac.apk is resolvable
 #      (--keep-source opts out)
 #   5. lsregister -f the canonical path and UNREGISTER every other
-#      org.macapk.launcher registration
+#      com.droidmac.launcher registration
 #   6. restage the per-app stub into every installed app bundle
 #
 # It does NOT stage the shared runtime. Both CALLERS do, immediately after
@@ -134,7 +134,7 @@ fi
 if [ -x "$LSREGISTER" ]; then
     echo "==> Refreshing LaunchServices registrations..."
     "$LSREGISTER" -f "$CANONICAL" 2>/dev/null || true
-    # Enumerate registered paths claiming org.macapk.launcher and
+    # Enumerate registered paths claiming com.droidmac.launcher and
     # unregister all but the canonical. The dump costs a few seconds,
     # which is nothing next to the build.
     "$LSREGISTER" -dump 2>/dev/null | awk '

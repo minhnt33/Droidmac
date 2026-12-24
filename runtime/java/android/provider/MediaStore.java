@@ -942,7 +942,7 @@ public final class MediaStore {
     // Fixing this properly needs a confirmation Activity in the host (outside
     // android.provider); see the lane report.
     private static final String ACTION_NO_CONSENT_UI =
-            "org.macapk.action.MEDIA_REQUEST_NO_CONSENT_UI";
+            "com.droidmac.action.MEDIA_REQUEST_NO_CONSENT_UI";
 
     private static android.app.PendingIntent createMediaRequest(String op,
             java.util.Collection<Uri> uris, boolean value) {

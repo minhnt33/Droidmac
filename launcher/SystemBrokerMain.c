@@ -1,6 +1,6 @@
 // macapk-system -- the Mac.apk system broker's executable
 // (Contents/Helpers/macapk-system), started on demand by launchd through the
-// SMAppService agent Contents/Library/LaunchAgents/org.macapk.system.plist.
+// SMAppService agent Contents/Library/LaunchAgents/com.droidmac.system.plist.
 //
 // It hosts the bundled JVM itself (JNI_CreateJavaVM on Resources/jre's libjvm,
 // as macapk-runtime does) and runs com.macapk.loader.SystemServer, which claims

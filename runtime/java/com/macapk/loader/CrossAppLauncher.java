@@ -147,7 +147,7 @@ public final class CrossAppLauncher {
     /** null when `bundlePath` is an openable Mac.apk bundle of `pkg`, else why
      *  not. The SAME guard BundleGenerator.remove applies before it will trash a
      *  bundle, plus identity: canonical parent is `root`, a real `.app`
-     *  directory (not a symlink), an Info.plist naming an org.macapk.app.*
+     *  directory (not a symlink), an Info.plist naming an com.droidmac.app.*
      *  bundle whose MacapkPackage is `pkg` and, when the registry row knows it,
      *  whose MacapkDirName is `dirName`. */
     static String validateBundle(String root, String bundlePath, String pkg, String dirName) {
@@ -167,7 +167,7 @@ public final class CrossAppLauncher {
             String xml = plistXml(plist);
             if (xml == null) return "Info.plist unreadable";
             String bid = plistString(xml, "CFBundleIdentifier");
-            if (bid == null || !bid.startsWith("org.macapk.app.")) return "bundle id " + bid;
+            if (bid == null || !bid.startsWith("com.droidmac.app.")) return "bundle id " + bid;
             String mp = plistString(xml, "MacapkPackage");
             if (!pkg.equals(mp)) return "MacapkPackage " + mp + " != " + pkg;
             if (dirName != null) {

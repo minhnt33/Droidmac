@@ -14,7 +14,7 @@
 #      reboot -- see the staging note in runtime/scripts/build.sh).
 #   4. Removes the repo's build/Mac.apk.app after a successful promote and
 #      prunes stale LaunchServices registrations, so exactly ONE Mac.apk is
-#      resolvable (lsregister -dump showed THREE org.macapk.launcher
+#      resolvable (lsregister -dump showed THREE com.droidmac.launcher
 #      registrations on this machine, two pointing at deleted paths).
 #   5. STAGES the shared runtime -- the copy every installed app actually
 #      EXECUTES -- from the bundle just promoted. See the block at the site

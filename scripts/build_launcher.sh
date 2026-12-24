@@ -153,7 +153,7 @@ swiftc \
     -o "$RESOURCES_DIR/appstub/MacApkAppStub" \
     "$LAUNCHER_DIR/AppStubMain.swift" \
     "$LAUNCHER_DIR/InstallCore.swift"
-codesign --force --sign - --identifier org.macapk.appstub \
+codesign --force --sign - --identifier com.droidmac.appstub \
     "$RESOURCES_DIR/appstub/MacApkAppStub"
 
 # macapk-installhelper: a SYNCHRONOUS, headless install.
@@ -204,7 +204,7 @@ cat > "$LOC_APP/Contents/Info.plist" <<'LOCPLIST'
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleIdentifier</key><string>org.macapk.location</string>
+    <key>CFBundleIdentifier</key><string>com.droidmac.location</string>
     <key>CFBundleName</key><string>Mac.apk Location</string>
     <key>CFBundleDisplayName</key><string>Mac.apk Location</string>
     <key>CFBundleExecutable</key><string>macapk-location</string>
@@ -224,7 +224,7 @@ LOCPLIST
 # com.apple.security.personal-information.location since v1.0.1712.
 codesign --force --sign - --options runtime \
     --entitlements "$PROJECT_DIR/runtime/scripts/jit-entitlements.plist" \
-    --identifier org.macapk.location "$LOC_APP"
+    --identifier com.droidmac.location "$LOC_APP"
 
 # The Mac.apk SYSTEM BROKER (launcher/SystemBrokerMain.c; design:
 # docs/cross-process-binder-over-mach_2026-10-30.md): a native host for the
@@ -238,23 +238,23 @@ clang -O2 -mmacosx-version-min=26.4 -I"$BROKER_JDK/include" -I"$BROKER_JDK/inclu
     -o "$CONTENTS/Helpers/macapk-system" "$LAUNCHER_DIR/SystemBrokerMain.c"
 codesign --force --sign - --options runtime \
     --entitlements "$PROJECT_DIR/runtime/scripts/jit-entitlements.plist" \
-    --identifier org.macapk.system "$CONTENTS/Helpers/macapk-system"
+    --identifier com.droidmac.system "$CONTENTS/Helpers/macapk-system"
 mkdir -p "$CONTENTS/Library/LaunchAgents"
-cat > "$CONTENTS/Library/LaunchAgents/org.macapk.system.plist" <<'AGENTPLIST'
+cat > "$CONTENTS/Library/LaunchAgents/com.droidmac.system.plist" <<'AGENTPLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>Label</key><string>org.macapk.system</string>
+    <key>Label</key><string>com.droidmac.system</string>
     <key>BundleProgram</key><string>Contents/Helpers/macapk-system</string>
-    <key>MachServices</key><dict><key>org.macapk.system</key><true/></dict>
-    <key>AssociatedBundleIdentifiers</key><array><string>org.macapk.launcher</string></array>
+    <key>MachServices</key><dict><key>com.droidmac.system</key><true/></dict>
+    <key>AssociatedBundleIdentifiers</key><array><string>com.droidmac.launcher</string></array>
     <key>ThrottleInterval</key><integer>1</integer>
     <key>ProcessType</key><string>Background</string>
 </dict>
 </plist>
 AGENTPLIST
-plutil -lint "$CONTENTS/Library/LaunchAgents/org.macapk.system.plist" >/dev/null
+plutil -lint "$CONTENTS/Library/LaunchAgents/com.droidmac.system.plist" >/dev/null
 
 echo "[4/5] Copying Info.plist and bundling runtime binary..."
 cp "$LAUNCHER_DIR/Info.plist" "$CONTENTS/Info.plist"
@@ -595,9 +595,9 @@ printf "APPL????" > "$CONTENTS/PkgInfo"
 # `codesign --verify --deep --strict` failed with "code has no resources but
 # signature indicates they must be present" -- and SMAppService refuses to load
 # an agent plist from an unsealed bundle: "Codesigning failure loading plist:
-# org.macapk.system.plist code: -67056". So on a dev install the "Use Google
+# com.droidmac.system.plist code: -67056". So on a dev install the "Use Google
 # GMS" background item could never register, launchd never knew
-# org.macapk.system, and every app logged "broker org.macapk.system not found"
+# com.droidmac.system, and every app logged "broker com.droidmac.system not found"
 # (measured on the owner's Mac, 2026-10-31). Same flags as build_dist.sh's
 # final `sign "$APP" --entitlements "$ENT"` minus the identity, so a dev
 # bundle carries the release seal's shape. Non-fatal: a seal that fails leaves
