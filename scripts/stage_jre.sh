@@ -240,6 +240,14 @@ while IFS= read -r src; do
     if ! otool -l "$JRE_LIB/$name" | grep -A2 LC_RPATH | grep -q "@loader_path"; then
         install_name_tool -add_rpath "@loader_path/." "$JRE_LIB/$name"
     fi
+    # Drop any rpath that points back into Homebrew (jpeg-turbo ships
+    # LC_RPATH /opt/homebrew/Cellar/jpeg-turbo/<ver>/lib): the bundle must
+    # never search the build host's prefix, and audit_bundle_deps.sh fails on it.
+    otool -l "$JRE_LIB/$name" | awk '/cmd LC_RPATH/{r=1;next} r&&/ path /{print $2; r=0}' |
+        grep -E '^(/opt/homebrew|/usr/local/Cellar|/usr/local/opt)' |
+        while IFS= read -r rp; do
+            install_name_tool -delete_rpath "$rp" "$JRE_LIB/$name"
+        done || true
 done <<EOF
 $JDESKTOP_NATIVE_CLOSURE
 EOF
