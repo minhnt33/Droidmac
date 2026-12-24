@@ -1,0 +1,113 @@
+{
+  "comment": "Curated MACAPK_* flags for the launcher Flags pane. on_value is what the switch writes; source is the file that reads the variable.",
+  "flags": [
+    {
+      "key": "MACAPK_HOST_KEYBOARD",
+      "on_value": "0",
+      "description": "Default on. Switching this on writes 0, which stops your Mac keyboard from typing into Android text fields.",
+      "source": "runtime/translator/src/bionic_shim.cpp"
+    },
+    {
+      "key": "MACAPK_EDGE_TO_EDGE",
+      "on_value": "0",
+      "description": "Default on: app content draws under the title and status bars. Writes 0 to turn that off.",
+      "source": "runtime/java/android/app/Activity.java"
+    },
+    {
+      "key": "MACAPK_WINDOW_BAR_COLORS",
+      "on_value": "0",
+      "description": "Default on: the status and navigation bars take the colors the app asks for. Writes 0 to ignore them.",
+      "source": "runtime/java/android/app/Activity.java"
+    },
+    {
+      "key": "MACAPK_PLATFORM_TOOLBAR",
+      "on_value": "0",
+      "description": "Default on: apps get the standard platform Toolbar look. Writes 0 to fall back to the compatibility toolbar.",
+      "source": "runtime/java/android/widget/Toolbar.java"
+    },
+    {
+      "key": "MACAPK_TEXT_CARET",
+      "on_value": "0",
+      "description": "Default on: text fields show a blinking caret. Writes 0 to hide it.",
+      "source": "runtime/java/android/widget/TextView.java"
+    },
+    {
+      "key": "MACAPK_REAL_LOOPER",
+      "on_value": "0",
+      "description": "Default on: app threads use the real Android message loop. Writes 0 to use the simplified loop; try it only if an app hangs at start.",
+      "source": "runtime/java/android/os/Looper.java"
+    },
+    {
+      "key": "MACAPK_VSYNC_THREAD",
+      "on_value": "0",
+      "description": "Default on: screen refresh timing comes from a dedicated thread. Writes 0 to turn that thread off if an app stutters or freezes.",
+      "source": "runtime/src/vsync_thread_policy.h"
+    },
+    {
+      "key": "MACAPK_EXTERNAL_URLS",
+      "on_value": "0",
+      "description": "Default on: tapping a web link opens it in your Mac's browser. Writes 0 to block it.",
+      "source": "runtime/java/com/macapk/loader/TouchDispatcher.java"
+    },
+    {
+      "key": "MACAPK_SDCARD_UNIFY",
+      "on_value": "0",
+      "description": "Default on: the app's SD card paths all point at one shared storage area. Writes 0 to keep them separate.",
+      "source": "runtime/java/com/macapk/loader/SharedStorage.java"
+    },
+    {
+      "key": "MACAPK_ALLFILES_HONEST",
+      "on_value": "0",
+      "description": "Default on: the \"all files access\" permission is reported to apps exactly as granted. Writes 0 to stop doing that.",
+      "source": "runtime/java/com/macapk/loader/SpecialAccessStore.java"
+    },
+    {
+      "key": "MACAPK_SDK_FROM_TARGET",
+      "on_value": "0",
+      "description": "Default on: each app is told the Android version it targets in its manifest. Writes 0 to use the runtime's fixed version instead.",
+      "source": "runtime/java/com/macapk/loader/PresentedSdk.java"
+    },
+    {
+      "key": "MACAPK_X18_EXEC_ONLY",
+      "on_value": "0",
+      "description": "Default on: low-level ARM64 translator setting for executable memory. Writes 0 to disable it; only for troubleshooting a crash.",
+      "source": "runtime/translator/src/arm64_native.cpp"
+    },
+    {
+      "key": "MACAPK_ARM32_HEAP_COPY_LIFETIME",
+      "on_value": "0",
+      "description": "Default on: low-level setting for how long copied heap memory lives in 32-bit apps. Writes 0 to disable it; only for troubleshooting.",
+      "source": "runtime/translator/src/bionic_shim.cpp"
+    },
+    {
+      "key": "MACAPK_ANGLE_BACKEND",
+      "on_value": "vulkan",
+      "description": "Chooses the graphics backend that translates OpenGL. Writes vulkan to use Vulkan (via MoltenVK) instead of the default.",
+      "source": "runtime/src/main.cpp"
+    },
+    {
+      "key": "MACAPK_LOG_LEVEL",
+      "on_value": "5",
+      "description": "Debug: how chatty the app's native logs are, as a number; higher is more verbose. Writes 5.",
+      "source": "runtime/java/com/macapk/loader/NativeLog.java"
+    },
+    {
+      "key": "MACAPK_AUDIO_TRACE",
+      "on_value": "1",
+      "description": "Debug: logs what the app's sound calls are doing (set to all to log every call). Writes 1.",
+      "source": "runtime/java/com/macapk/loader/AudioTrace.java"
+    },
+    {
+      "key": "MACAPK_FUTEX_TRACE",
+      "on_value": "1",
+      "description": "Debug: logs low-level thread wait and wake calls. Can change boot timing, so use it only to diagnose a hang. Writes 1.",
+      "source": "runtime/translator/src/bionic_shim.cpp"
+    },
+    {
+      "key": "MACAPK_DEV_TRACE",
+      "on_value": "1",
+      "description": "Debug: turns on developer tracing inside the translator. Very slow. Writes 1.",
+      "source": "runtime/translator/src/bionic_shim.cpp"
+    }
+  ]
+}

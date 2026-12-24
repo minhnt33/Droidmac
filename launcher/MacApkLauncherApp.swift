@@ -1441,6 +1441,213 @@ private final class HandlerFailureBox: @unchecked Sendable {
     func all() -> [String] { lock.lock(); defer { lock.unlock() }; return items }
 }
 
+// MARK: - Flags pane (curated flags + runtime variant)
+
+/// One entry of `Resources/flags-curated.json`.
+struct CuratedFlag: Identifiable, Hashable {
+    let key: String
+    let description: String
+    /// What the toggle writes when switched on.
+    let onValue: String
+    var id: String { key }
+
+    /// Entries without a key or a description are dropped, so the pane never
+    /// shows a flag the user cannot understand.
+    static func load(from url: URL? = Bundle.main.url(forResource: "flags-curated",
+                                                      withExtension: "json")) -> [CuratedFlag] {
+        guard let url else { return [] }
+        do {
+            let data = try Data(contentsOf: url)
+            guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let list = root["flags"] as? [[String: Any]] else {
+                NSLog("[launcher] flags-curated.json: no \"flags\" array")
+                return []
+            }
+            return list.compactMap { item in
+                guard let key = item["key"] as? String, !key.isEmpty,
+                      let desc = item["description"] as? String,
+                      !desc.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                else { return nil }
+                return CuratedFlag(key: key, description: desc,
+                                   onValue: (item["on_value"] as? String) ?? "1")
+            }
+        } catch {
+            NSLog("[launcher] cannot read flags-curated.json: %@", "\(error)")
+            return []
+        }
+    }
+}
+
+/// The runtime-variant override. It is shared state in
+/// `<supportDir>/runtime-variant`, written ONLY through
+/// `macapk-installhelper set-variant`; it is never an env var of this process
+/// or of the apps it launches.
+enum RuntimeVariantControl {
+    enum Choice: String, CaseIterable, Identifiable {
+        case legacy, modern, auto
+        var id: String { rawValue }
+        var title: String { rawValue.capitalized }
+        var blurb: String {
+            switch self {
+            case .legacy: return "Compatibility runtime. Works on every supported macOS."
+            case .modern: return "Uses the x18-preserving runtime; needs macOS 26.4 or later."
+            case .auto: return "Droidmac picks modern where this Mac supports it, otherwise legacy."
+            }
+        }
+    }
+
+    /// Missing, empty or unrecognised file content all mean automatic
+    /// selection, the same rule `RuntimeInstall.selectedVariant` applies.
+    static func current(supportDir: URL = Paths.supportDir) -> Choice {
+        let url = supportDir.appendingPathComponent("runtime-variant")
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else { return .auto }
+        return Choice(rawValue: text.trimmingCharacters(in: .whitespacesAndNewlines)) ?? .auto
+    }
+
+    static func helperURL(bundle: Bundle = .main) -> URL {
+        bundle.bundleURL.appendingPathComponent("Contents/bin/macapk-installhelper")
+    }
+
+    /// Runs `macapk-installhelper set-variant <choice>`. Returns nil on
+    /// success, else a message for the user.
+    static func apply(_ choice: Choice, helper: URL = helperURL(),
+                      environment: [String: String]? = nil) -> String? {
+        guard FileManager.default.isExecutableFile(atPath: helper.path) else {
+            return "macapk-installhelper was not found at \(helper.path)."
+        }
+        let p = Process()
+        p.executableURL = helper
+        p.arguments = ["set-variant", choice.rawValue]
+        if let environment { p.environment = environment }
+        let err = Pipe()
+        p.standardError = err
+        p.standardOutput = FileHandle.nullDevice
+        do {
+            try p.run()
+        } catch {
+            return "Could not start macapk-installhelper: \(error.localizedDescription)"
+        }
+        let detail = err.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        guard p.terminationStatus == 0 else {
+            let text = String(decoding: detail, as: UTF8.self)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            return "set-variant failed (exit \(p.terminationStatus))" + (text.isEmpty ? "" : ": \(text)")
+        }
+        return nil
+    }
+}
+
+/// "Runtime" card: legacy / modern / auto, with Revert and Apply.
+struct RuntimeVariantCard: View {
+    @State private var applied: RuntimeVariantControl.Choice = RuntimeVariantControl.current()
+    @State private var pending: RuntimeVariantControl.Choice = RuntimeVariantControl.current()
+    @State private var errorText: String?
+    @State private var justApplied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Runtime").font(.headline)
+            Picker("Runtime variant", selection: $pending) {
+                ForEach(RuntimeVariantControl.Choice.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            Text(pending.blurb)
+                .font(.caption)
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if pending == .auto {
+                Text("On this Mac, auto currently resolves to "
+                     + RuntimeInstall.selectedVariant().rawValue + ".")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+            }
+            Label("Restart required: the change takes effect the next time an app "
+                  + "launches, and the runtime is restaged once.",
+                  systemImage: "arrow.clockwise")
+                .font(.caption2)
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let errorText {
+                Label(errorText, systemImage: "exclamationmark.triangle")
+                    .font(.caption2)
+                    .foregroundColor(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                if justApplied && errorText == nil {
+                    Label("Saved", systemImage: "checkmark.circle.fill").font(.caption)
+                }
+                Spacer()
+                Button("Revert") { pending = applied; errorText = nil }
+                    .controlSize(.small)
+                    .disabled(pending == applied)
+                Button("Apply") { applyChoice() }
+                    .controlSize(.small)
+                    .disabled(pending == applied)
+            }
+        }
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.08)))
+        .onAppear {
+            let now = RuntimeVariantControl.current()
+            applied = now
+            if !justApplied { pending = now }
+        }
+    }
+
+    private func applyChoice() {
+        let choice = pending
+        if let message = RuntimeVariantControl.apply(choice) {
+            errorText = message
+            justApplied = false
+            return
+        }
+        errorText = nil
+        // Re-read the file the helper wrote rather than trusting the click.
+        applied = RuntimeVariantControl.current()
+        pending = applied
+        justApplied = true
+    }
+}
+
+/// Curated, described flags as switches over the same env dictionary the raw
+/// editor below edits.
+struct CuratedFlagsList: View {
+    @Binding var env: [String: String]
+    private let flags = CuratedFlag.load()
+
+    var body: some View {
+        if flags.isEmpty {
+            Text("The curated flag list is unavailable in this build; use the editor below.")
+                .font(.caption2)
+                .foregroundColor(.secondary)
+        } else {
+            DisclosureGroup("Common flags (\(flags.count))") {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(flags) { flag in
+                        Toggle(isOn: Binding(
+                            get: { env[flag.key] != nil },
+                            set: { on in
+                                if on { env[flag.key] = flag.onValue } else { env.removeValue(forKey: flag.key) }
+                            })) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(flag.key).font(.system(.caption, design: .monospaced))
+                                Text(flag.description)
+                                    .font(.caption2)
+                                    .foregroundColor(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                }
+                .padding(.top, 4)
+            }
+        }
+    }
+}
+
 // MARK: - Environment override editor
 //
 // Used twice: the global default env in Settings > Advanced, and the per-app
@@ -1480,6 +1687,11 @@ struct EnvEditor: View {
                 .onChange(of: text) { _, _ in
                     // An edit after Apply is not saved yet: drop the label.
                     if showSaved { setSaved(false) }
+                }
+                .onChange(of: env) { _, newEnv in
+                    // The curated flag switches write the binding directly; keep
+                    // the text in step unless it already says the same thing.
+                    if Self.parse(text).env != newEnv { text = Self.text(from: newEnv) }
                 }
             if !problems.isEmpty {
                 // Warn, do not block: an unknown-looking key may simply be
@@ -3030,6 +3242,10 @@ struct LauncherView: View {
                         Text("build \(BuildInfo.id)")
                             .font(.system(.caption2, design: .monospaced))
                             .foregroundColor(.secondary)
+                    }
+                    Section("Flags") {
+                        RuntimeVariantCard()
+                        CuratedFlagsList(env: $model.defaultEnv)
                     }
                     Section("Default environment") {
                         EnvEditor(env: $model.defaultEnv,

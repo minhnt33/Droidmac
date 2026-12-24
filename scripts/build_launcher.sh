@@ -595,6 +595,8 @@ if [ -f "$LAUNCHER_DIR/AppIcon.icns" ]; then
     cp "$LAUNCHER_DIR/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
     echo "  Bundled Resources/AppIcon.icns (Droidmac)"
 fi
+# Curated flag list for the Flags pane.
+cp "$LAUNCHER_DIR/Resources/flags-curated.json" "$RESOURCES_DIR/flags-curated.json"
 
 echo "[5/5] Setting bundle metadata..."
 # PkgInfo file is legacy but some macOS tools still expect it.
