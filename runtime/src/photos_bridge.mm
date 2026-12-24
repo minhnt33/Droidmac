@@ -28,8 +28,8 @@
 //   PHImageManager.h:155 "If -[PHImageRequestOptions isSynchronous] returns YES,
 //                        resultHandler will be called exactly once, synchronously
 //                        and on the calling thread."
-//   PHAssetResource.h:25 contentType (UTType, macOS 26; uniformTypeIdentifier is
-//                        deprecated -- no deprecated APIs on 26+).
+//   PHAssetResource.h:25 contentType (UTType, macOS 26; guarded below, with the
+//                        pre-26 uniformTypeIdentifier / filename-extension fallback).
 //
 // READ-ONLY, BY CONSTRUCTION. Nothing here creates a PHChangeRequest or calls
 // -performChanges:. The only library-side effects are a TCC prompt (the user's
@@ -66,6 +66,7 @@
 #import <Photos/Photos.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <ImageIO/ImageIO.h>
+#import "photos_type_fallback.h"
 #include <jni.h>
 #include <dlfcn.h>
 #include <atomic>
@@ -258,10 +259,17 @@ jobjectArray JNICALL nList(JNIEnv* env, jclass, jboolean images, jboolean videos
                 const bool video = a.mediaType == PHAssetMediaTypeVideo;
                 NSString* base = [Clean(orig.originalFilename) stringByDeletingPathExtension];
                 if (base.length == 0) base = video ? @"VID" : @"IMG";
-                NSString* ext = res.contentType.preferredFilenameExtension;
+                UTType* resourceType = nil;
+                if (@available(macOS 26.0, *)) {
+                    resourceType = MacapkResourceTypeFrom(res.contentType, nil, nil);
+                } else {
+                    resourceType = MacapkResourceTypeFrom(nil, res.uniformTypeIdentifier,
+                                                          orig.originalFilename);
+                }
+                NSString* ext = resourceType.preferredFilenameExtension;
                 if (ext.length == 0) ext = orig.originalFilename.pathExtension;
                 if (ext.length == 0) ext = video ? @"mov" : @"jpg";
-                NSString* mime = res.contentType.preferredMIMEType;
+                NSString* mime = resourceType.preferredMIMEType;
                 if (mime.length == 0) mime = video ? @"video/quicktime" : @"image/jpeg";
                 long long created = a.creationDate
                     ? (long long)(a.creationDate.timeIntervalSince1970 * 1000.0) : 0;
