@@ -45,6 +45,9 @@ public final class ArbiterTickPump {
     private void step() {
         try {
             tickSink.accept(clock.getAsLong());
+        } catch (Throwable t) {
+            // One bad tick must not crash the main looper; the loop keeps going.
+            System.err.println("ArbiterTickPump: tick sink threw: " + t);
         } finally {
             boolean again;
             synchronized (this) {

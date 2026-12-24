@@ -1440,18 +1440,27 @@ public final class TouchDispatcher {
         synchronized (TouchDispatcher.class) {
             long now = android.os.SystemClock.uptimeMillis();
             frames = new java.util.ArrayList<>(V1KeyBindAdapter.releaseAll(sArbiter, now));
-            for (com.macapk.loader.controls.TapControls c : sTapControls) {
-                VirtualTouchArbiter.Frame f = c.releaseAll(now);
-                if (f != null) frames.add(f);
-            }
+            releaseProfileControls(now, frames);
             if (sAim != null) frames.addAll(sAim.releaseAll(now));
         }
         for (VirtualTouchArbiter.Frame f : frames) deliverFrame(f);
     }
 
     /** Drop every held pointer without delivering UPs. For teardown paths
-     *  (activity finished) where the guest is going away anyway. */
+     *  (activity finished) where the guest is going away anyway. The profile
+     *  controls are detached too: one left attached with its key held keeps
+     *  tickWorkPending true and the pump alive after teardown. */
     public static void macapkKeyBindReset() {
+        synchronized (TouchDispatcher.class) {
+            long now = android.os.SystemClock.uptimeMillis();
+            releaseProfileControls(now, new java.util.ArrayList<>());
+            if (sAim != null) sAim.releaseAll(now);
+            detachProfileControls();
+            sTapControls = java.util.Collections.emptyList();
+            sJoysticks = java.util.Collections.emptyList();
+            sSkillCasts = java.util.Collections.emptyList();
+            sTapProfile = null;
+        }
         sArbiter.reset();
     }
 
@@ -1460,6 +1469,32 @@ public final class TouchDispatcher {
     private static int sTapW, sTapH;
     private static java.util.List<com.macapk.loader.controls.TapControls> sTapControls =
         java.util.Collections.emptyList();
+    /** Joystick / skill-cast profile entries. Profile v2 shapes, fractions of
+     *  the surface (x/y/cx/cy) and of its shorter side (radius, maxDrag):
+     *  {"type":"joystick","cx","cy","radius","up","down","left","right",
+     *   "walkKey","walkScale","smoothTicks"} and
+     *  {"type":"skillcast","x","y","maxDrag","key"}. */
+    private static java.util.List<com.macapk.loader.controls.JoystickControl> sJoysticks =
+        java.util.Collections.emptyList();
+    private static java.util.List<com.macapk.loader.controls.SkillCastControl> sSkillCasts =
+        java.util.Collections.emptyList();
+
+    /** Caller holds the TouchDispatcher class lock. */
+    private static void releaseProfileControls(long now, java.util.List<VirtualTouchArbiter.Frame> out) {
+        for (com.macapk.loader.controls.TapControls c : sTapControls) addFrame(out, c.releaseAll(now));
+        for (com.macapk.loader.controls.JoystickControl c : sJoysticks) addFrame(out, c.releaseAll(now));
+        for (com.macapk.loader.controls.SkillCastControl c : sSkillCasts) addFrame(out, c.releaseAll(now));
+    }
+
+    private static void detachProfileControls() {
+        for (com.macapk.loader.controls.TapControls c : sTapControls) c.detach();
+        for (com.macapk.loader.controls.JoystickControl c : sJoysticks) c.detach();
+        for (com.macapk.loader.controls.SkillCastControl c : sSkillCasts) c.detach();
+    }
+
+    private static void addFrame(java.util.List<VirtualTouchArbiter.Frame> out, VirtualTouchArbiter.Frame f) {
+        if (f != null) out.add(f);
+    }
 
     /** The v2 tap/hold/turbo/swipe controls of `prof`, rebuilt when the active
      *  profile or the surface size changes. Returns the frames of the controls
@@ -1470,21 +1505,25 @@ public final class TouchDispatcher {
         synchronized (TouchDispatcher.class) {
             if (prof == sTapProfile && w == sTapW && h == sTapH) return sTapControls;
             long now = android.os.SystemClock.uptimeMillis();
-            for (com.macapk.loader.controls.TapControls c : sTapControls) {
-                c.detach();
-                VirtualTouchArbiter.Frame f = c.releaseAll(now);
-                if (f != null) released.add(f);
-            }
+            detachProfileControls();
+            releaseProfileControls(now, released);
             java.util.List<com.macapk.loader.controls.TapControls> built = new java.util.ArrayList<>();
+            java.util.List<com.macapk.loader.controls.JoystickControl> sticks = new java.util.ArrayList<>();
+            java.util.List<com.macapk.loader.controls.SkillCastControl> casts = new java.util.ArrayList<>();
             if (prof != null && w > 0 && h > 0) {
                 for (int i = 0; i < prof.controls.size(); i++) {
                     try {
+                        org.json.JSONObject o = prof.controls.get(i);
+                        int id = TAP_CONTROL_ID_BASE + i;
                         com.macapk.loader.controls.TapControls c =
-                            com.macapk.loader.controls.TapControls.fromJson(
-                                prof.controls.get(i), sArbiter, w, h, TAP_CONTROL_ID_BASE + i);
-                        if (c == null) continue;
-                        c.attach();
-                        built.add(c);
+                            com.macapk.loader.controls.TapControls.fromJson(o, sArbiter, w, h, id);
+                        if (c != null) { c.attach(); built.add(c); continue; }
+                        com.macapk.loader.controls.JoystickControl j =
+                            com.macapk.loader.controls.JoystickControl.fromJson(o, sArbiter, w, h, id);
+                        if (j != null) { j.attach(); sticks.add(j); continue; }
+                        com.macapk.loader.controls.SkillCastControl s =
+                            com.macapk.loader.controls.SkillCastControl.fromJson(o, sArbiter, w, h, id);
+                        if (s != null) { s.attach(); casts.add(s); }
                     } catch (IllegalArgumentException e) {
                         NativeLog.w(TAG, "skipping invalid control #" + i + ": " + e.getMessage());
                     }
@@ -1492,6 +1531,8 @@ public final class TouchDispatcher {
             }
             sTapProfile = prof; sTapW = w; sTapH = h;
             sTapControls = built;
+            sJoysticks = sticks;
+            sSkillCasts = casts;
             return built;
         }
     }
@@ -1503,23 +1544,65 @@ public final class TouchDispatcher {
                                        boolean down, int keyCode) {
         java.util.List<VirtualTouchArbiter.Frame> frames = new java.util.ArrayList<>();
         boolean owned = false;
-        for (com.macapk.loader.controls.TapControls c : tapControlsFor(prof, w, h, frames)) {
+        java.util.List<com.macapk.loader.controls.TapControls> taps = tapControlsFor(prof, w, h, frames);
+        java.util.List<com.macapk.loader.controls.JoystickControl> sticks;
+        java.util.List<com.macapk.loader.controls.SkillCastControl> casts;
+        synchronized (TouchDispatcher.class) { sticks = sJoysticks; casts = sSkillCasts; }
+        long now = android.os.SystemClock.uptimeMillis();
+        for (com.macapk.loader.controls.TapControls c : taps) {
             if (!c.handles(keyCode)) continue;
             owned = true;
-            long now = android.os.SystemClock.uptimeMillis();
-            VirtualTouchArbiter.Frame f = down ? c.keyDown(keyCode, now) : c.keyUp(keyCode, now);
-            if (f != null) frames.add(f);
+            addFrame(frames, down ? c.keyDown(keyCode, now) : c.keyUp(keyCode, now));
+        }
+        for (com.macapk.loader.controls.JoystickControl c : sticks) {
+            if (!c.handles(keyCode)) continue;
+            owned = true;
+            addFrame(frames, down ? c.keyDown(keyCode, now) : c.keyUp(keyCode, now));
+        }
+        for (com.macapk.loader.controls.SkillCastControl c : casts) {
+            if (!c.handles(keyCode)) continue;
+            owned = true;
+            if (down) feedSkillCursor(c);
+            addFrame(frames, down ? c.keyDown(keyCode, now) : c.keyUp(keyCode, now));
         }
         if (owned && down) sTickPump.ensureRunning();
         deliverFrames(frames);
         return owned;
     }
 
+    /** The aim cursor when host aim is on, else the last host pointer position
+     *  (SURFACE px); nothing is fed before either exists. */
+    private static void feedSkillCursor(com.macapk.loader.controls.SkillCastControl c) {
+        float x, y;
+        AimControl aim;
+        synchronized (TouchDispatcher.class) { aim = sAim; }
+        if (sAimEnabled && aim != null) { x = aim.x(); y = aim.y(); }
+        else { x = s_ptrX; y = s_ptrY; }
+        if (!Float.isNaN(x) && !Float.isNaN(y)) c.setCursor(x, y);
+    }
+
+    /** The profile went inactive while controls are still built: lift whatever
+     *  they hold and drop them, so a held key cannot leave a control pressed
+     *  (key events no longer reach macapkTapControlKey without a profile). */
+    private static void releaseControlsIfProfileGone() {
+        if (KeyBindProfiles.active() != null) return;
+        java.util.List<VirtualTouchArbiter.Frame> frames = new java.util.ArrayList<>();
+        synchronized (TouchDispatcher.class) {
+            if (sTapProfile == null) return;
+        }
+        tapControlsFor(null, 0, 0, frames);
+        deliverFrames(frames);
+    }
+
     private static boolean tickWorkPending() {
         if (sArbiter.activeCount() > 0) return true;
         java.util.List<com.macapk.loader.controls.TapControls> cs;
-        synchronized (TouchDispatcher.class) { cs = sTapControls; }
+        java.util.List<com.macapk.loader.controls.JoystickControl> js;
+        java.util.List<com.macapk.loader.controls.SkillCastControl> ss;
+        synchronized (TouchDispatcher.class) { cs = sTapControls; js = sJoysticks; ss = sSkillCasts; }
         for (com.macapk.loader.controls.TapControls c : cs) if (c.isKeyHeld()) return true;
+        for (com.macapk.loader.controls.JoystickControl c : js) if (c.isActive()) return true;
+        for (com.macapk.loader.controls.SkillCastControl c : ss) if (c.isActive()) return true;
         return false;
     }
 
@@ -1534,6 +1617,10 @@ public final class TouchDispatcher {
     /** Per-frame hook for the arbiter's smoothing / turbo / macro tick hooks;
      *  delivers whatever frames they produce. */
     public static void macapkArbiterTick(long now) {
+        releaseControlsIfProfileGone();
+        java.util.List<com.macapk.loader.controls.SkillCastControl> ss;
+        synchronized (TouchDispatcher.class) { ss = sSkillCasts; }
+        for (com.macapk.loader.controls.SkillCastControl c : ss) if (c.isActive()) feedSkillCursor(c);
         for (VirtualTouchArbiter.Frame f : sArbiter.tick(now)) deliverFrame(f);
         macapkAimTick(now);
     }
@@ -3249,7 +3336,7 @@ public final class TouchDispatcher {
      *  transferTouchFocus before a drag may start (View.startDragAndDrop ->
      *  MacApkDragSession.start). */
     private static volatile boolean s_ptrDown;
-    private static volatile float s_ptrX, s_ptrY;
+    private static volatile float s_ptrX = Float.NaN, s_ptrY = Float.NaN;
     public static float[] macapkPointerIfDown() {
         return s_ptrDown ? new float[]{ s_ptrX, s_ptrY } : null;
     }
@@ -3586,6 +3673,7 @@ public final class TouchDispatcher {
         // always beat a game binding -- and BEFORE the normal key dispatch, so
         // the guest sees a touch instead of the raw key, never both.
         KeyBindProfiles.Profile prof = KeyBindProfiles.active();
+        if (prof == null) releaseControlsIfProfileGone();
         if (prof != null) {
             if (macapkTapControlKey(prof, sSurfaceW, sSurfaceH,
                     action == KeyEvent.ACTION_DOWN, keyCode)) return;

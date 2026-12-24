@@ -172,10 +172,20 @@ public final class JoystickControl implements VirtualTouchArbiter.TickHook {
     /** Build from a v2 controls entry. Null when o is null or not a joystick;
      *  IllegalArgumentException when a joystick entry has invalid geometry. */
     public static JoystickControl fromJson(JSONObject o, VirtualTouchArbiter arbiter) {
+        return fromJson(o, arbiter, 0, 0, o == null ? 0 : o.optInt("id", 0));
+    }
+
+    /** As above; with surface dimensions > 0, cx and cy are fractions of the
+     *  surface and radius a fraction of its shorter side (the convention
+     *  TapControls uses for profile entries). */
+    public static JoystickControl fromJson(JSONObject o, VirtualTouchArbiter arbiter,
+                                           int surfaceW, int surfaceH, int controlId) {
         if (o == null || !TYPE.equals(o.optString("type"))) return null;
-        return new JoystickControl(arbiter, o.optInt("id", 0),
-            (float) o.optDouble("cx", 0), (float) o.optDouble("cy", 0),
-            (float) o.optDouble("radius", 0),
+        boolean norm = surfaceW > 0 && surfaceH > 0;
+        return new JoystickControl(arbiter, controlId,
+            (float) o.optDouble("cx", 0) * (norm ? surfaceW : 1),
+            (float) o.optDouble("cy", 0) * (norm ? surfaceH : 1),
+            (float) o.optDouble("radius", 0) * (norm ? Math.min(surfaceW, surfaceH) : 1),
             o.optInt("up", 0), o.optInt("down", 0), o.optInt("left", 0), o.optInt("right", 0),
             o.optInt("walkKey", 0),
             (float) o.optDouble("walkScale", DEFAULT_WALK_SCALE),

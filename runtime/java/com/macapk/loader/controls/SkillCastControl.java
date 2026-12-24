@@ -107,9 +107,19 @@ public final class SkillCastControl implements VirtualTouchArbiter.TickHook {
     /** Null when o is null or not a skillcast; IllegalArgumentException on an
      *  invalid maxDrag. */
     public static SkillCastControl fromJson(JSONObject o, VirtualTouchArbiter arbiter) {
+        return fromJson(o, arbiter, 0, 0, o == null ? 0 : o.optInt("id", 0));
+    }
+
+    /** As above; with surface dimensions > 0, x and y are fractions of the
+     *  surface and maxDrag a fraction of its shorter side. */
+    public static SkillCastControl fromJson(JSONObject o, VirtualTouchArbiter arbiter,
+                                            int surfaceW, int surfaceH, int controlId) {
         if (o == null || !TYPE.equals(o.optString("type"))) return null;
-        return new SkillCastControl(arbiter, o.optInt("id", 0),
-            (float) o.optDouble("x", 0), (float) o.optDouble("y", 0),
-            (float) o.optDouble("maxDrag", 0), o.optInt("key", 0));
+        boolean norm = surfaceW > 0 && surfaceH > 0;
+        return new SkillCastControl(arbiter, controlId,
+            (float) o.optDouble("x", 0) * (norm ? surfaceW : 1),
+            (float) o.optDouble("y", 0) * (norm ? surfaceH : 1),
+            (float) o.optDouble("maxDrag", 0) * (norm ? Math.min(surfaceW, surfaceH) : 1),
+            o.optInt("key", 0));
     }
 }

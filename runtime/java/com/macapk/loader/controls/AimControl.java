@@ -42,6 +42,8 @@ public final class AimControl {
     private float ax, ay;
 
     private boolean pinching;
+    /** The sink the live pinch began on, so releaseAll can end it. */
+    private PinchSink pinchSink;
     private float pinchCx, pinchCy, span;
     private long lastScroll;
 
@@ -124,6 +126,7 @@ public final class AimControl {
             List<Frame> out = sink.pinch(0, x0(), pinchCy, x1(), pinchCy, now);
             if (out == null) return null;
             pinching = true;
+            pinchSink = sink;
             span = clampSpan(span + delta * SPAN_PER_SCROLL);
             List<Frame> all = new ArrayList<>(out);
             List<Frame> mv = sink.pinch(1, x0(), pinchCy, x1(), pinchCy, now);
@@ -147,7 +150,12 @@ public final class AimControl {
         List<Frame> out = new ArrayList<>(2);
         if (firing) { firing = false; add(out, arbiter.up(FIRE_ID, now)); }
         if (aiming) { aiming = false; add(out, arbiter.up(AIM_ID, now)); }
-        pinching = false;
+        if (pinching) {
+            pinching = false;
+            List<Frame> end = pinchSink == null ? null
+                : pinchSink.pinch(2, x0(), pinchCy, x1(), pinchCy, now);
+            if (end != null) out.addAll(end);
+        }
         return out;
     }
 
