@@ -4,14 +4,13 @@ project(macapk_runtime LANGUAGES C CXX OBJCXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_OBJCXX_STANDARD 17)
-# v1.0.86: bumped from 12.0 to 26.0 to match Homebrew's libpng /
-# libcapstone build target on macOS 26 / Tahoe. Lower deployment targets
-# produced "building for macOS-N.0 but linking with dylib X which was
-# built for newer version 26.0" warnings on every link. The dev machine
-# is on macOS 26 so this is non-restrictive in practice; broader support
-# would require pulling vendored libs that target the lowest-common
-# version, which is out of scope for an experimental project.
-set(CMAKE_OSX_DEPLOYMENT_TARGET "26.0")
+# macOS 15.0 is the deployment floor. The x18 spike confirmed that on
+# macOS 15.8, guests stamped with an SDK below 13 by vtool preserve x18;
+# see docs/x18-spike-verdict.md. Homebrew libraries may still produce
+# newer-deployment-target link warnings at this floor; those are
+# warnings, not errors, and are expected.
+set(CMAKE_OSX_DEPLOYMENT_TARGET "15.0")
+add_compile_options($<$<COMPILE_LANGUAGE:C,CXX,OBJC,OBJCXX>:-Werror=unguarded-availability-new>)
 
 # Locate the keg-only Homebrew openjdk@21. We hard-code the brew prefix
 # and let scripts/build.sh override JAVA_HOME if the user wants a
@@ -370,10 +369,9 @@ endforeach()
 # called that branch a "Temporary override for tasks before macOS 13", and
 # keeping a second mechanism behind an option meant two ways to be signed and
 # one of them untested -- exactly the dev-vs-release variance an alpha must not
-# ship. macOS 26.4 is the floor; below it there is now no x18 preservation and
-# guest Unity/cocos2d-x code will corrupt, which is correct behaviour to fail
-# loudly on rather than paper over. See
-# docs/x18-custom-abi-toggle-entitlement_2026-07-14.md.
+# ship. macOS 15.0 is the floor. The S0 spike showed that on macOS 15.8,
+# guests stamped with an SDK below 13 through vtool preserve x18; see
+# docs/x18-spike-verdict.md. The newer public API remains used when available.
 #
 # We codesign with the entitlements on EVERY build: cmake links ad-hoc and
 # carries none, so this POST_BUILD step is what actually applies them.

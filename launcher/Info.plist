@@ -56,25 +56,17 @@
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <!--
-      macOS 26 (Tahoe) on Apple Silicon is the only host configuration the
-      project verifies against (CLAUDE.md "Build"), and the runtime this
-      launcher spawns leans on macOS-26 libSystem / JDK 21 specifics. A
-      lower floor here advertises support we do not test and lets the app
-      launch on a host where the runtime cannot work, which surfaces as an
-      unexplained child-process failure instead of an honest refusal.
+      macOS 15.0 is the deployment floor. The S0 spike confirmed x18
+      preservation on macOS 15.8 for guests stamped with an SDK below 13
+      through vtool; see docs/x18-spike-verdict.md.
     -->
-    <!-- 26.4, not 26.0. The x18 preservation the arm64 guest path depends on
-         comes from com.apple.security.custom-x18-abi-toggle, and Apple's own SDK
-         marks its API os_set_custom_x18_abi_enabled() API_AVAILABLE(macos(26.4)).
-         Below 26.4 XNU does not read TPIDR_EL0 bit 48 at all. It checks a
-         different per-thread flag, so the entitlement is inert and guest x18 is
-         zeroed on EVERY return to userspace, silently corrupting Unity and
-         cocos2d-x code. 36 of 51 APKs in the test corpus ship arm64-v8a, so that
-         is the majority path, not an edge case. Owner set the floor 2026-08-21.
-         NOTE: no double hyphen may appear in this comment. It terminates the XML
-         comment early; plutil accepts it anyway but strict parsers do not. -->
+    <!-- The floor is 15.0 based on the S0 spike: guests stamped with an
+         SDK below 13 through vtool preserve x18 on macOS 15.8. See
+         docs/x18-spike-verdict.md. The newer API
+         os_set_custom_x18_abi_enabled() remains used when available and is
+         API_AVAILABLE(macos(26.4)). -->
     <key>LSMinimumSystemVersion</key>
-    <string>26.4</string>
+    <string>15.0</string>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
     <key>NSHighResolutionCapable</key>

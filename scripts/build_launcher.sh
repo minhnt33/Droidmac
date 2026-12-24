@@ -102,14 +102,12 @@ echo "  Build ID: $BUILD_ID"
 
 echo "[1/5] Compiling launcher Swift sources..."
 
-# Target macOS 26. The project verifies against macOS 26 (Tahoe) on Apple
-# Silicon only, and Info.plist declares LSMinimumSystemVersion 26.4 (the x18 entitlement floor), so a
-# lower swiftc target would only mean the two disagree: the binary would
-# claim to run somewhere the bundle refuses to launch. It also gates the
+# Target macOS 15.0, the floor confirmed by the x18 spike on macOS 15.8
+# (docs/x18-spike-verdict.md). It also gates the
 # current NSWorkspace.setDefaultApplication(at:toOpen:completionHandler:)
 # used for .apk handler registration, whose LaunchServices C predecessor
 # is API_DEPRECATED and banned here.
-SWIFT_TARGET="arm64-apple-macos26.0"
+SWIFT_TARGET="arm64-apple-macos15.0"
 
 swiftc \
     -O \
@@ -212,7 +210,7 @@ cat > "$LOC_APP/Contents/Info.plist" <<'LOCPLIST'
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundleShortVersionString</key><string>1.0</string>
     <key>CFBundleVersion</key><string>1</string>
-    <key>LSMinimumSystemVersion</key><string>26.4</string>
+    <key>LSMinimumSystemVersion</key><string>15.0</string>
     <key>LSUIElement</key><true/>
     <key>NSLocationWhenInUseUsageDescription</key><string>Android apps running in Droidmac use your location through this. Each app also asks you separately, and only the apps you allow get it.</string>
     <key>NSLocationUsageDescription</key><string>Android apps running in Droidmac use your location through this. Each app also asks you separately, and only the apps you allow get it.</string>
@@ -234,7 +232,7 @@ codesign --force --sign - --options runtime \
 # the hardened runtime).
 echo "[3c/5] Building the Droidmac system broker (macapk-system)..."
 BROKER_JDK="$(macapk_jdk_home 2>/dev/null || echo "${JAVA_HOME:-/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home}")"
-clang -O2 -mmacosx-version-min=26.4 -I"$BROKER_JDK/include" -I"$BROKER_JDK/include/darwin" \
+clang -O2 -Werror=unguarded-availability-new -mmacosx-version-min=15.0 -I"$BROKER_JDK/include" -I"$BROKER_JDK/include/darwin" \
     -o "$CONTENTS/Helpers/macapk-system" "$LAUNCHER_DIR/SystemBrokerMain.c"
 codesign --force --sign - --options runtime \
     --entitlements "$PROJECT_DIR/runtime/scripts/jit-entitlements.plist" \

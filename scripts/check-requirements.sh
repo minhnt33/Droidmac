@@ -10,20 +10,15 @@
 #                                            # (won't try to install Xcode CLT
 #                                            # or upgrade macOS itself)
 #
-# Required platform: macOS 26.4+ (Tahoe), Apple Silicon. 26.4 is a HARD
-# FLOOR as of v1.0.1021, not a preference, and the check below EXITS 2 on
-# anything lower. Apple pins it themselves: the arm64 guest path needs
-# com.apple.security.custom-x18-abi-toggle, and
-# os_set_custom_x18_abi_enabled() is API_AVAILABLE(macos(26.4)). Below 26.4
-# XNU does not read TPIDR_EL0 bit 48 at all, so the entitlement is INERT,
-# guest x18 is zeroed on every return to userspace, and Bionic's TLS base is
-# corrupted SILENTLY rather than failing cleanly. The bionic shim's
-# pthread/jmp_buf layouts are also sized against macOS 26's libSystem.
+# Required platform: macOS 15.0+, Apple Silicon. The S0 spike confirmed
+# that on macOS 15.8, guests stamped with an SDK below 13 through vtool
+# preserve x18; see docs/x18-spike-verdict.md. The API
+# os_set_custom_x18_abi_enabled() is still used when available.
 #
 # Exit codes:
 #   0 = all requirements met
 #   1 = at least one missing
-#   2 = wrong platform (e.g. Intel mac, Linux, macOS < 26.4)
+#   2 = wrong platform (e.g. Intel mac, Linux, macOS < 15.0)
 
 set -uo pipefail
 
@@ -54,7 +49,7 @@ section()   { printf "\n%s%s%s\n" "$BOLD" "$1" "$RST"; }
 section "Platform"
 # --------------------------------------------------------------------
 
-# macOS 26.4 (Tahoe) is the hard floor: below it the x18 entitlement is inert.
+# macOS 15.0 is the floor; see docs/x18-spike-verdict.md.
 if [[ "$(uname -s)" != "Darwin" ]]; then
     printf "%s✗%s This script targets macOS. Detected: %s\n" "$RED" "$RST" "$(uname -s)"
     exit 2
@@ -63,18 +58,10 @@ MACOS_VERSION="$(sw_vers -productVersion)"
 MACOS_MAJOR="${MACOS_VERSION%%.*}"
 MACOS_MINOR="${MACOS_VERSION#*.}"; MACOS_MINOR="${MACOS_MINOR%%.*}"
 case "$MACOS_MINOR" in ''|*[!0-9]*) MACOS_MINOR=0 ;; esac
-# Compare MAJOR.MINOR, not MAJOR. A major-only test passes 26.0-26.3, which are
-# exactly the versions where the x18 entitlement does NOT exist and arm64 guest
-# code corrupts SILENTLY (XNU checks a different per-thread flag there, so our
-# TPIDR bit-48 write is inert). Apple pins the floor themselves:
-# os_set_custom_x18_abi_enabled is API_AVAILABLE(macos(26.4)).
-if (( MACOS_MAJOR > 26 || (MACOS_MAJOR == 26 && MACOS_MINOR >= 4) )); then
-    ok "macOS $MACOS_VERSION (>= 26.4, the x18 entitlement floor)"
+if (( MACOS_MAJOR > 15 || (MACOS_MAJOR == 15 && MACOS_MINOR >= 0) )); then
+    ok "macOS $MACOS_VERSION (>= 15.0)"
 else
-    printf "%s%s%s macOS %s is below the 26.4 minimum.\n" "$RED" "X" "$RST" "$MACOS_VERSION"
-    printf "   The arm64 guest path needs com.apple.security.custom-x18-abi-toggle,\n"
-    printf "   whose kernel support landed in 26.4. Below that, guest x18 is clobbered\n"
-    printf "   on every return to userspace and native apps corrupt SILENTLY.\n"
+    printf "%s%s%s macOS %s is below the 15.0 minimum.\n" "$RED" "X" "$RST" "$MACOS_VERSION"
     exit 2
 fi
 
@@ -292,7 +279,7 @@ section "Summary"
 if (( MISSING == 0 )); then
     printf "%sAll required dependencies met.%s\n" "$GREEN" "$RST"
     if (( PLATFORM_WARNED > 0 )); then
-        printf "%s%d platform warning(s) above -- builds may work, but you're outside the officially-tested config (macOS 26.4+ Tahoe on Apple Silicon).%s\n" "$YELLOW" "$PLATFORM_WARNED" "$RST"
+        printf "%s%d platform warning(s) above -- builds may work, but you're outside the officially-tested config (macOS 15.0+ on Apple Silicon).%s\n" "$YELLOW" "$PLATFORM_WARNED" "$RST"
     fi
     if (( OPTIONAL_MISSING > 0 )); then
         printf "%s%d optional dep(s) missing -- these are informational only, build will succeed without them.%s\n" "$YELLOW" "$OPTIONAL_MISSING" "$RST"

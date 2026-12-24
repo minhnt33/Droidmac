@@ -1040,7 +1040,7 @@ enum BundleGenerator {
           <key>CFBundleIconFile</key><string>AppIcon</string>
           <key>CFBundleVersion</key><string>\(spec.versionCode)</string>
           <key>CFBundleShortVersionString</key><string>\(e(shortVer))</string>
-          <key>LSMinimumSystemVersion</key><string>26.4</string>
+          <key>LSMinimumSystemVersion</key><string>15.0</string>
           <key>NSHighResolutionCapable</key><true/>
           <!-- TCC PURPOSE STRINGS. macOS REFUSES the capability outright, WITHOUT
                PROMPTING, when the requesting bundle has no usage description;

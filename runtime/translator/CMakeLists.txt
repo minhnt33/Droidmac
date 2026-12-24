@@ -13,9 +13,10 @@ project(macapk_translator LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-# v1.0.86: see ../CMakeLists.txt for the rationale (Homebrew lib mismatch
-# warnings against macOS 26-built dylibs).
-set(CMAKE_OSX_DEPLOYMENT_TARGET "26.0")
+# macOS 15.0 is the deployment floor; Homebrew libraries may produce newer
+# deployment target link warnings, as noted in ../CMakeLists.txt.
+set(CMAKE_OSX_DEPLOYMENT_TARGET "15.0")
+add_compile_options($<$<COMPILE_LANGUAGE:C,CXX,OBJC,OBJCXX>:-Werror=unguarded-availability-new>)
 
 # Locate Capstone via Homebrew. The keg-only formula prefix lives at
 # /opt/homebrew/opt/capstone on Apple Silicon brew installs.
