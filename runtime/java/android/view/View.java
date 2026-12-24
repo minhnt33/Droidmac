@@ -9516,8 +9516,30 @@ public class View implements android.graphics.drawable.Drawable.Callback,
     public void onWindowSystemUiVisibilityChanged(int visible) { }
     public void postInvalidateDelayed(long delayMilliseconds, int left, int top, int right, int bottom) { postInvalidateDelayed(delayMilliseconds); }
     public void postInvalidateOnAnimation(int left, int top, int right, int bottom) { postInvalidateOnAnimation(); }
-    public void releasePointerCapture() { }
-    public void requestPointerCapture() { }
+    /** AOSP View.releasePointerCapture: only the view that owns the capture can end it. */
+    public void releasePointerCapture() {
+        synchronized (View.class) {
+            if (sCapturedView != this) return;
+            sCapturedView = null;
+        }
+        macapkUninstallCaptureListener();
+        macapkSetNativeCapture(false);
+        dispatchPointerCaptureChanged(false);
+    }
+    /** AOSP View.requestPointerCapture. Capture is one view at a time (the window's
+     *  captured view): a new request takes it from the previous owner. */
+    public void requestPointerCapture() {
+        View prev;
+        synchronized (View.class) {
+            prev = sCapturedView;
+            if (prev == this) return;
+            sCapturedView = this;
+        }
+        macapkInstallCaptureListener();
+        macapkSetNativeCapture(true);
+        if (prev != null) prev.dispatchPointerCaptureChanged(false);
+        dispatchPointerCaptureChanged(true);
+    }
     public void setAccessibilityTraversalBefore(int beforeId) {
         // Was a discard; now records the id so the AOSP getter added below
         // (getAccessibilityTraversalBefore) can answer it. Nothing else in
@@ -9600,12 +9622,86 @@ public class View implements android.graphics.drawable.Drawable.Callback,
     public void setOnCapturedPointerListener(OnCapturedPointerListener l) {
         mOnCapturedPointerListener = l;
     }
-    /** AOSP View.hasPointerCapture() asks mAttachInfo.mHasWindowFocus &&
-     *  ViewRootImpl's captured-pointer state. Mac.apk never grants pointer
-     *  capture (requestPointerCapture() is a no-op here, matching a device that
-     *  declines), so the honest answer is false -- the same answer a real device
-     *  gives before capture is granted. */
-    public boolean hasPointerCapture() { return false; }
+    // ---- P3-CAPTURE: real pointer capture ---------------------------------
+    private static volatile View sCapturedView;
+    private static boolean sCaptureListenerInstalled;
+    /** Host-test seam: receives every native-capture on/off request. */
+    public interface MacapkCaptureHost { void setNativeCapture(boolean on); }
+    private static volatile MacapkCaptureHost sCaptureHost;
+    public static void macapkSetCaptureHost(MacapkCaptureHost h) { sCaptureHost = h; }
+    /** Registered by cocoa_bridge.mm (soft-fail): hides the cursor and delivers raw deltas. */
+    private static native void macapkNativeSetCapture(boolean on);
+    private static boolean sNativeCaptureMissing;
+
+    private static void macapkSetNativeCapture(boolean on) {
+        MacapkCaptureHost h = sCaptureHost;
+        if (h != null) { h.setNativeCapture(on); return; }
+        if (sNativeCaptureMissing) return;
+        try {
+            macapkNativeSetCapture(on);
+        } catch (UnsatisfiedLinkError e) {
+            sNativeCaptureMissing = true;
+            com.macapk.loader.NativeLog.w("Mac.apk.View",
+                    "pointer capture: native side not registered; capture is Java-only this run");
+        }
+    }
+
+    /** Relative motion enters through the same listener seam the `mouserel` inject
+     *  verb uses, so injected and real deltas take one path to the captured view. */
+    private static void macapkInstallCaptureListener() {
+        synchronized (View.class) {
+            if (sCaptureListenerInstalled) return;
+            sCaptureListenerInstalled = true;
+        }
+        com.macapk.loader.VirtualTouchArbiter.setInputListener(
+                new com.macapk.loader.VirtualTouchArbiter.InputListener() {
+                    @Override public void onMouseRel(float dx, float dy) { macapkCapturedMotion(dx, dy); }
+                    @Override public void onPad(java.util.Map<String, Float> state) { }
+                });
+    }
+
+    private static void macapkUninstallCaptureListener() {
+        synchronized (View.class) {
+            if (!sCaptureListenerInstalled) return;
+            sCaptureListenerInstalled = false;
+        }
+        com.macapk.loader.VirtualTouchArbiter.setInputListener(null);
+    }
+
+    /** Raw relative motion for the captured view; false when nothing holds capture.
+     *  Called by native mouseMoved:/mouseDragged: (AppKit thread) and by `mouserel`. */
+    public static boolean macapkCapturedMotion(float dx, float dy) {
+        View v = sCapturedView;
+        if (v == null) return false;
+        long now = android.os.SystemClock.uptimeMillis();
+        MotionEvent.PointerProperties[] props = { new MotionEvent.PointerProperties() };
+        MotionEvent.PointerCoords[] coords = { new MotionEvent.PointerCoords() };
+        coords[0].setAxisValue(MotionEvent.AXIS_RELATIVE_X, dx);
+        coords[0].setAxisValue(MotionEvent.AXIS_RELATIVE_Y, dy);
+        MotionEvent e = MotionEvent.obtain(now, now, MotionEvent.ACTION_MOVE, 1, props, coords,
+                0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE_RELATIVE, 0);
+        try {
+            return v.dispatchCapturedPointerEvent(e);
+        } finally {
+            e.recycle();
+        }
+    }
+
+    /** Called by native after IT released capture (toggle key, resign key): bring the
+     *  Java state in line without calling back into native. */
+    public static void macapkNativeReleased() {
+        View v;
+        synchronized (View.class) {
+            v = sCapturedView;
+            sCapturedView = null;
+        }
+        if (v == null) return;
+        macapkUninstallCaptureListener();
+        v.dispatchPointerCaptureChanged(false);
+    }
+
+    /** AOSP View.hasPointerCapture(): true for the view that holds capture. */
+    public boolean hasPointerCapture() { return sCapturedView == this; }
     /** AOSP View.dispatchCapturedPointerEvent:16716. */
     public boolean dispatchCapturedPointerEvent(MotionEvent event) {
         if (!hasPointerCapture()) return false;

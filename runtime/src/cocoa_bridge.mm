@@ -54,6 +54,7 @@ namespace macapk { static void MacApkOverlayAttach(NSWindow* w); }
 #include "macapk/self_capture.h"
 #include "macapk/screen_camera.h"      // Camera menu > Share Screen in Camera
 #include "macapk/app_process_group.h"   // AOSP killProcessGroup on app death (macapk_terminate_now)
+#include "macapk/pointer_capture.h"     // P3-CAPTURE: capture state + signal-safe teardown
 #include <libproc.h>        // proc_pidpath -- the app-owned fork test in macapk_terminate_now
 #include <signal.h>         // SIGKILL
 #include <time.h>           // clock_gettime(CLOCK_REALTIME) -- the [quit] timeline
@@ -3707,6 +3708,9 @@ static void macapk_terminate_now(int code) {
     // Idempotent: AppKit can deliver a close and a terminate: for one quit.
     static std::atomic<bool> s_terminating{false};
     if (s_terminating.exchange(true)) return;
+    // P3-CAPTURE begin
+    if ([NSThread isMainThread]) macapk::capture::release("exit");
+    // P3-CAPTURE end
 
     const bool group = macapk_quit_process_group_on();
     const long long t0 = macapk_wall_ms();
@@ -4362,6 +4366,7 @@ bool CocoaInit() {
                 // why the escape has to be native. macapk_terminate_now runs the
                 // AOSP-guaranteed part of teardown (onPause/onStop/onDestroy, on
                 // the Looper thread, with a timeout) and then _exit()s.
+                macapk::capture::release("close");   // P3-CAPTURE
                 macapk_terminate_now(0);
             }];
 
@@ -4383,6 +4388,7 @@ bool CocoaInit() {
                     std::fprintf(stderr, "[macapk] application terminate "
                                  "(Dock Quit / logout / quit event); exiting cleanly\n");
                     std::fflush(stderr);
+                    macapk::capture::release("exit");   // P3-CAPTURE
                     macapk_terminate_now(0);
                 }];
         }
@@ -11168,8 +11174,88 @@ static const NSEventModifierFlags kMacApkTrackedModifierMask =
 // Pointer-capture teardown, called on resign-key / deactivate. Idempotent, and
 // safe when nothing is captured.
 static void macapk_capture_release_all(void) {
-    // P3-CAPTURE fills this
+    macapk::capture::release("focus");   // P3-CAPTURE
 }
+
+// P3-CAPTURE begin
+static const unsigned short kMacApkCaptureToggleKey = 120;   // kVK_F2: frees the cursor
+
+static void macapk_capture_hook_associate(bool associated) {
+    CGAssociateMouseAndMouseCursorPosition(associated ? true : false);
+}
+static void macapk_capture_hook_cursor(bool hidden) {
+    if (hidden) [NSCursor hide]; else [NSCursor unhide];
+}
+static bool macapk_capture_hook_on_main() { return [NSThread isMainThread]; }
+// Tell Java capture is gone. Skipped when the process is about to die: those
+// paths must not wait on the JVM.
+static void macapk_capture_hook_notify(const char* reason) {
+    if (std::strcmp(reason, "signal") == 0 || std::strcmp(reason, "close") == 0
+            || std::strcmp(reason, "exit") == 0) return;
+    macapk::controls_call("android/view/View", "macapkNativeReleased", "()V");
+}
+
+static void macapk_capture_set(bool on) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        macapk::capture::Hooks& h = macapk::capture::hooks();
+        h.associate_mouse = macapk_capture_hook_associate;
+        h.set_cursor_hidden = macapk_capture_hook_cursor;
+        h.notify_released = macapk_capture_hook_notify;
+        h.on_main = macapk_capture_hook_on_main;
+        int fd = macapk::capture::install_signal_handlers();
+        if (fd >= 0) {
+            dispatch_source_t src = dispatch_source_create(DISPATCH_SOURCE_TYPE_READ, (uintptr_t)fd,
+                                                           0, dispatch_get_main_queue());
+            dispatch_source_set_event_handler(src, ^{ macapk::capture::drain_signal(); });
+            dispatch_resume(src);
+        }
+    });
+    void (^apply)(void) = ^{
+        if (on) macapk::capture::engage(); else macapk::capture::release("java");
+    };
+    if ([NSThread isMainThread]) apply(); else dispatch_async(dispatch_get_main_queue(), apply);
+}
+
+namespace macapk {
+static void JNICALL View_macapkNativeSetCapture(JNIEnv*, jclass, jboolean on) {
+    macapk_capture_set(on == JNI_TRUE);
+}
+// android.view.View.macapkNativeSetCapture(Z)V. Soft-fails, like RegisterSecureContentMethods:
+// a framework jar without the declaration leaves capture Java-only.
+static void RegisterPointerCaptureMethods(JNIEnv* env) {
+    static const JNINativeMethod kMethods[] = {
+        {const_cast<char*>("macapkNativeSetCapture"), const_cast<char*>("(Z)V"),
+         reinterpret_cast<void*>(View_macapkNativeSetCapture)},
+    };
+    jclass cls = env->FindClass("android/view/View");
+    if (!cls) { env->ExceptionClear(); return; }
+    if (env->RegisterNatives(cls, kMethods, 1) != JNI_OK) {
+        env->ExceptionClear();
+        std::fprintf(stderr, "[I] capture: View.macapkNativeSetCapture not declared; "
+                     "pointer capture is Java-only this run\n");
+    }
+    env->DeleteLocalRef(cls);
+}
+}  // namespace macapk
+
+// Captured motion: raw deltas to the captured View, nothing to the touch path.
+// The toggle key and focus loss both go through release(); true = consumed.
+static bool macapk_capture_motion(NSEvent* event) {
+    if (!macapk::capture::engaged() || !macapk::g_touch_vm) return false;
+    JNIEnv* env = nullptr;
+    if (macapk::g_touch_vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_21) != JNI_OK || !env)
+        return true;
+    jclass cls = env->FindClass("android/view/View");
+    if (!cls) { env->ExceptionClear(); return true; }
+    if (jmethodID mid = env->GetStaticMethodID(cls, "macapkCapturedMotion", "(FF)Z")) {
+        env->CallStaticBooleanMethod(cls, mid, (jfloat)[event deltaX], (jfloat)[event deltaY]);
+    }
+    if (env->ExceptionCheck()) { env->ExceptionDescribe(); env->ExceptionClear(); }
+    env->DeleteLocalRef(cls);
+    return true;
+}
+// P3-CAPTURE end
 
 // Host focus was lost: AppKit will not deliver the keyUp: / flagsChanged: that
 // would end whatever is still held, so Java releases every arbiter pointer
@@ -11673,6 +11759,7 @@ static bool MacApkHoverEnabled() {
     [self addTrackingArea:ta];
 }
 - (void)mouseMoved:(NSEvent*)event {
+    if (macapk_capture_motion(event)) return;   // P3-CAPTURE
     if (!MacApkHoverEnabled() || ![self macapkHostMouse:event press:0]) [super mouseMoved:event];
 }
 - (void)mouseExited:(NSEvent*)event {
@@ -11716,6 +11803,7 @@ static bool MacApkHoverEnabled() {
     [self dispatchMouseAction:0 atEvent:event];
 }
 - (void)mouseDragged:(NSEvent*)event {
+    if (macapk_capture_motion(event)) return;   // P3-CAPTURE
     if ([self macapkHostMouse:event press:0]) return;
     [self dispatchMouseAction:2 atEvent:event];
 }
@@ -12413,6 +12501,11 @@ static JNIEnv* MacapkTouchJniEnv() {
 // literal-key-code path.
 - (void)keyDown:(NSEvent*)event {
     if (MacApkIsRotateShortcut(event)) { macapk::CocoaRotateRender(); return; }
+    // P3-CAPTURE: the toggle key always frees the cursor and is not seen by the guest.
+    if ([event keyCode] == kMacApkCaptureToggleKey && macapk::capture::engaged()) {
+        macapk::capture::release("toggle");
+        return;
+    }
     // P3-OVERLAY-WINDOW: F1 is the host's hint toggle; the guest never sees it.
     if (macapk::overlay::IsHintKey((__bridge void*)event)) {
         if (![event isARepeat]) {
@@ -12864,6 +12957,11 @@ void CocoaRegisterTouchDispatcher(void* java_vm, long global_dispatcher_ref) {
     g_touch_vm  = (JavaVM*) java_vm;
     g_touch_dispatcher = (jobject) global_dispatcher_ref;
     g_touch_mid = nullptr;
+    {   // P3-CAPTURE
+        JNIEnv* cenv = nullptr;
+        if (g_touch_vm && g_touch_vm->GetEnv(reinterpret_cast<void**>(&cenv), JNI_VERSION_21) == JNI_OK && cenv)
+            RegisterPointerCaptureMethods(cenv);
+    }
     std::fprintf(stderr,
         "[touch] CocoaRegisterTouchDispatcher: vm=%p dispatcher=0x%lx\n",
         (void*)java_vm, global_dispatcher_ref);
