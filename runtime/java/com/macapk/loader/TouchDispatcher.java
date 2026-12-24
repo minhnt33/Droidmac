@@ -1386,6 +1386,8 @@ public final class TouchDispatcher {
      *  about every pointer; otherwise about the one the event is ABOUT, which for
      *  a POINTER_DOWN/UP is not pointer 0 -- that fallback is single-touch. */
     private static void deliverFrame(VirtualTouchArbiter.Frame f) {
+        if (f.actionMasked == MotionEvent.ACTION_DOWN
+                || f.actionMasked == MotionEvent.ACTION_POINTER_DOWN) sTickPump.ensureRunning();
         MotionEvent ev = frameEvent(f);
         Activity a = ActivityHost.peek();
         if (a == null) { ev.recycle(); return; }
@@ -1435,7 +1437,12 @@ public final class TouchDispatcher {
     public static void macapkKeyBindReleaseAll() {
         java.util.List<VirtualTouchArbiter.Frame> frames;
         synchronized (TouchDispatcher.class) {
-            frames = V1KeyBindAdapter.releaseAll(sArbiter, android.os.SystemClock.uptimeMillis());
+            long now = android.os.SystemClock.uptimeMillis();
+            frames = new java.util.ArrayList<>(V1KeyBindAdapter.releaseAll(sArbiter, now));
+            for (com.macapk.loader.controls.TapControls c : sTapControls) {
+                VirtualTouchArbiter.Frame f = c.releaseAll(now);
+                if (f != null) frames.add(f);
+            }
         }
         for (VirtualTouchArbiter.Frame f : frames) deliverFrame(f);
     }
@@ -1445,6 +1452,82 @@ public final class TouchDispatcher {
     public static void macapkKeyBindReset() {
         sArbiter.reset();
     }
+
+    private static final int TAP_CONTROL_ID_BASE = 0x20000000;
+    private static KeyBindProfiles.Profile sTapProfile;
+    private static int sTapW, sTapH;
+    private static java.util.List<com.macapk.loader.controls.TapControls> sTapControls =
+        java.util.Collections.emptyList();
+
+    /** The v2 tap/hold/turbo/swipe controls of `prof`, rebuilt when the active
+     *  profile or the surface size changes. Returns the frames of the controls
+     *  dropped by the rebuild (their UPs) through `released`. */
+    private static java.util.List<com.macapk.loader.controls.TapControls> tapControlsFor(
+            KeyBindProfiles.Profile prof, int w, int h,
+            java.util.List<VirtualTouchArbiter.Frame> released) {
+        synchronized (TouchDispatcher.class) {
+            if (prof == sTapProfile && w == sTapW && h == sTapH) return sTapControls;
+            long now = android.os.SystemClock.uptimeMillis();
+            for (com.macapk.loader.controls.TapControls c : sTapControls) {
+                c.detach();
+                VirtualTouchArbiter.Frame f = c.releaseAll(now);
+                if (f != null) released.add(f);
+            }
+            java.util.List<com.macapk.loader.controls.TapControls> built = new java.util.ArrayList<>();
+            if (prof != null && w > 0 && h > 0) {
+                for (int i = 0; i < prof.controls.size(); i++) {
+                    try {
+                        com.macapk.loader.controls.TapControls c =
+                            com.macapk.loader.controls.TapControls.fromJson(
+                                prof.controls.get(i), sArbiter, w, h, TAP_CONTROL_ID_BASE + i);
+                        if (c == null) continue;
+                        c.attach();
+                        built.add(c);
+                    } catch (IllegalArgumentException e) {
+                        NativeLog.w(TAG, "skipping invalid control #" + i + ": " + e.getMessage());
+                    }
+                }
+            }
+            sTapProfile = prof; sTapW = w; sTapH = h;
+            sTapControls = built;
+            return built;
+        }
+    }
+
+    /** Route a key edge to the active profile's tap/hold/turbo/swipe controls.
+     *  True when one of them owns the key (the guest must not see it too). OS
+     *  auto-repeat is absorbed by the control itself. */
+    static boolean macapkTapControlKey(KeyBindProfiles.Profile prof, int w, int h,
+                                       boolean down, int keyCode) {
+        java.util.List<VirtualTouchArbiter.Frame> frames = new java.util.ArrayList<>();
+        boolean owned = false;
+        for (com.macapk.loader.controls.TapControls c : tapControlsFor(prof, w, h, frames)) {
+            if (!c.handles(keyCode)) continue;
+            owned = true;
+            long now = android.os.SystemClock.uptimeMillis();
+            VirtualTouchArbiter.Frame f = down ? c.keyDown(keyCode, now) : c.keyUp(keyCode, now);
+            if (f != null) frames.add(f);
+        }
+        if (owned && down) sTickPump.ensureRunning();
+        deliverFrames(frames);
+        return owned;
+    }
+
+    private static boolean tickWorkPending() {
+        if (sArbiter.activeCount() > 0) return true;
+        java.util.List<com.macapk.loader.controls.TapControls> cs;
+        synchronized (TouchDispatcher.class) { cs = sTapControls; }
+        for (com.macapk.loader.controls.TapControls c : cs) if (c.isKeyHeld()) return true;
+        return false;
+    }
+
+    /** Ticks the arbiter about every 16 ms on the main looper while a pointer
+     *  is held or a turbo key is down; idle otherwise. */
+    private static final ArbiterTickPump sTickPump = new ArbiterTickPump(
+        (r, delayMs) -> loopHandler().postDelayed(r, delayMs),
+        TouchDispatcher::tickWorkPending,
+        TouchDispatcher::macapkArbiterTick,
+        android.os.SystemClock::uptimeMillis);
 
     /** Per-frame hook for the arbiter's smoothing / turbo / macro tick hooks;
      *  delivers whatever frames they produce. */
@@ -3384,6 +3467,8 @@ public final class TouchDispatcher {
         // the guest sees a touch instead of the raw key, never both.
         KeyBindProfiles.Profile prof = KeyBindProfiles.active();
         if (prof != null) {
+            if (macapkTapControlKey(prof, sSurfaceW, sSurfaceH,
+                    action == KeyEvent.ACTION_DOWN, keyCode)) return;
             KeyBindProfiles.Binding b = prof.forKey(keyCode);
             int w = sSurfaceW, h = sSurfaceH;
             if (b != null && w > 0 && h > 0) {
