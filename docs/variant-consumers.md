@@ -4,7 +4,8 @@
 rg -n --hidden -g '!.git' -g '!build/' -g '!runtime/build/' -g '!thirdparty/' -g '!docs/variant-consumers.md' -e 'macapk-runtime' -e 'macapk-elfexec' . | wc -l
 ```
 
-Run from the repository root. The search found **281 matching lines**, counting each line once,
+Run from the repository root at commit `3073d30` (later Phase 2 commits add
+consumers, so HEAD returns more). The search found **281 matching lines**, counting each line once,
 even when it names both binaries. The search includes hidden files and
 respects ignore rules. It excludes Git metadata, generated build directories
 (including the runtime build), vendored thirdparty trees and this inventory
