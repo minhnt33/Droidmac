@@ -5546,6 +5546,31 @@ public enum RuntimeInstall {
 
     private static let variantURL = Paths.supportDir.appendingPathComponent("runtime-variant")
 
+    /// `{variant, os_build}` written into the staged root by `install()`.
+    static let sidecarName = "staged-variant.json"
+
+    /// Replaceable so a test can simulate an OS upgrade.
+    static var osBuildProvider: () -> String = {
+        var size = 0
+        guard sysctlbyname("kern.osversion", nil, &size, nil, 0) == 0, size > 0 else { return "unknown" }
+        var buf = [CChar](repeating: 0, count: size)
+        guard sysctlbyname("kern.osversion", &buf, &size, nil, 0) == 0 else { return "unknown" }
+        return String(cString: buf)
+    }
+
+    static func stagedSidecar(at root: URL = stagedRoot) -> (variant: String, osBuild: String)? {
+        guard let data = try? Data(contentsOf: root.appendingPathComponent(sidecarName)),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: String],
+              let v = obj["variant"], let o = obj["os_build"] else { return nil }
+        return (v, o)
+    }
+
+    static func sidecarData(variant: Variant) throws -> Data {
+        try JSONSerialization.data(withJSONObject: ["variant": variant.rawValue,
+                                                    "os_build": osBuildProvider()],
+                                   options: [.sortedKeys])
+    }
+
     /// A nil choice restores automatic selection. Leave staging to the next launch.
     static func setVariant(_ choice: Variant?) throws {
         try FileManager.default.createDirectory(at: Paths.supportDir, withIntermediateDirectories: true)
@@ -5621,7 +5646,10 @@ public enum RuntimeInstall {
         guard fm.fileExists(atPath: stagedRoot.path) else { return }
         let marker = stagedRoot.appendingPathComponent(".dequarantined")
         let idURL = stagedRoot.appendingPathComponent("Resources/build-id.txt")
-        let want = (try? String(contentsOf: idURL, encoding: .utf8)) ?? "unknown"
+        let id = (try? String(contentsOf: idURL, encoding: .utf8)) ?? "unknown"
+        // The variant is part of the key: a variant restage can keep the same
+        // build-id while replacing the binaries, which must be cleared again.
+        let want = id + "\nvariant=" + (stagedSidecar()?.variant ?? "unknown")
         if let have = try? String(contentsOf: marker, encoding: .utf8), have == want {
             return
         }
@@ -5892,6 +5920,10 @@ public enum RuntimeInstall {
         public let missingPayloadDirs: [String]
         /// Payload FILES that differ from what the control panel ships.
         public let stalePayloadFiles: [String]
+        /// The staged `staged-variant.json` is missing or differs from the
+        /// selector's variant / the running OS build. Covers an override flip
+        /// and an OS upgrade even when every payload file happens to match.
+        public var variantMismatch: Bool = false
 
         /// Staged, but not what the control panel currently ships.
         ///
@@ -5922,6 +5954,7 @@ public enum RuntimeInstall {
             guard installed else { return false }
             if !stalePayloadFiles.isEmpty { return true }
             if !missingPayloadDirs.isEmpty { return true }
+            if variantMismatch { return true }
             guard let s = sourceBuildId else { return false }
             return stagedBuildId != s
         }
@@ -5966,7 +5999,13 @@ public enum RuntimeInstall {
             bundleRuntimeExecutable: bundleRT.map { fm.isExecutableFile(atPath: $0.path) } ?? false,
             stagedBytes: directoryBytes(stagedRoot),
             missingPayloadDirs: missingDirs,
-            stalePayloadFiles: src.map { staleFiles(source: $0, variant: variant) } ?? [])
+            stalePayloadFiles: src.map { staleFiles(source: $0, variant: variant) } ?? [],
+            variantMismatch: sidecarMismatch(variant: variant))
+    }
+
+    private static func sidecarMismatch(variant: Variant) -> Bool {
+        guard let have = stagedSidecar() else { return true }
+        return have.variant != variant.rawValue || have.osBuild != osBuildProvider()
     }
 
     /// Payload files whose (size, mtime) differ between the control panel and
@@ -6134,6 +6173,13 @@ public enum RuntimeInstall {
             try? fm.removeItem(at: staging)
             return .failed("staging failed: \(error.localizedDescription)")
         }
+        do {
+            try sidecarData(variant: variant)
+                .write(to: staging.appendingPathComponent(sidecarName), options: .atomic)
+        } catch {
+            try? fm.removeItem(at: staging)
+            return .failed("could not record the staged variant: \(error.localizedDescription)")
+        }
         if !missingRequired.isEmpty {
             try? fm.removeItem(at: staging)
             return .failed("the Droidmac payload is incomplete (missing "
@@ -6183,6 +6229,10 @@ public enum RuntimeInstall {
         // services, the Services Framework and the Play Store were killed by
         // hand; updating Mac.apk is the only time this happens). The next
         // launch or bind starts them from this build.
+        //
+        // A variant restage (override flip or OS upgrade, detected through
+        // staged-variant.json) takes exactly this path once: the sidecar then
+        // matches, so `isStale` is false and nothing restages again.
         let stoppedBackground = StaleBackground.stop(log: log)
 
         // Swap. Move the old tree aside first so the window in which no
@@ -6423,6 +6473,8 @@ public enum RuntimeInstall {
             why = "changed: " + st.stalePayloadFiles.prefix(4).joined(separator: ", ")
         } else if !st.missingPayloadDirs.isEmpty {
             why = "missing " + st.missingPayloadDirs.joined(separator: ", ")
+        } else if st.variantMismatch {
+            why = "staged variant/OS build differs from the selected variant"
         } else {
             why = "staged build \(st.stagedBuildId ?? "?") != shipped \(st.sourceBuildId ?? "?")"
         }

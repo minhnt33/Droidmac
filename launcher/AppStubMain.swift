@@ -1380,11 +1380,15 @@ enum PlayBootstrap {
                      + "\"Use Google GMS\" off to use the built-in store.",
                        exitCode: 67, openMacApk: macapkApp)
         }
-        // 2. Stale broker? Older than the runtime we are about to run.
+        // 2. Stale broker? Older than the runtime we are about to run. The
+        //    sidecar's mtime counts too: a variant restage can keep build-id.txt's
+        //    (preserved) mtime while replacing the binaries the broker runs.
         let staged = RuntimeInstall.stagedRoot.appendingPathComponent("Resources/build-id.txt")
         if let pid = StaleBackground.brokerPid(),
            let started = StaleBackground.startTime(of: pid),
-           let stamp = (try? FileManager.default.attributesOfItem(atPath: staged.path))?[.modificationDate] as? Date,
+           let stamp = [staged, RuntimeInstall.stagedRoot.appendingPathComponent(RuntimeInstall.sidecarName)]
+               .compactMap({ (try? FileManager.default.attributesOfItem(atPath: $0.path))?[.modificationDate] as? Date })
+               .max(),
            started < stamp {
             stubLog("play: the system broker (pid \(pid)) predates the staged runtime; restarting it and its service hosts")
             _ = StaleBackground.stop(log: { stubLog($0) })
