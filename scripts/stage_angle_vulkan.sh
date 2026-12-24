@@ -41,14 +41,13 @@ for f in libvulkan.dylib libMoltenVK.dylib MoltenVK_icd.json; do
     fi
 done
 
-# Strip any inherited code signature BEFORE rewriting install names. MoltenVK
-# ships signed and is a fat binary, so install_name_tool would otherwise warn
-# "changes ... will invalidate the code signature" once per architecture per
-# invocation. Stripping first makes the rewrite clean; we re-sign ad-hoc at the
-# end of this script, so the staged dylibs still end up validly signed.
-for f in libvulkan.dylib libMoltenVK.dylib; do
-    [ -f "$DEST/$f" ] && codesign --remove-signature "$DEST/$f" 2>/dev/null || true
-done
+# Do NOT `codesign --remove-signature` before rewriting install names. With the
+# current toolchain (Xcode 26 / SDK 26.x) stripping leaves libvulkan.dylib's
+# __LINKEDIT in a layout install_name_tool refuses ("link edit information does
+# not fill the __LINKEDIT segment"), which failed the whole POST_BUILD step.
+# Rewriting the still-signed copy works; on fat MoltenVK it only warns
+# "changes ... will invalidate the code signature" per architecture, which is
+# expected: we re-sign ad-hoc at the end of this script.
 
 # Give the staged dylibs @rpath ids.
 [ -f "$DEST/libvulkan.dylib" ]   && install_name_tool -id "@rpath/libvulkan.dylib"   "$DEST/libvulkan.dylib"
