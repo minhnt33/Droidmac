@@ -39,6 +39,7 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import com.macapk.loader.VirtualTouchArbiter.Frame;
+import com.macapk.loader.controls.AimControl;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -1386,11 +1387,11 @@ public final class TouchDispatcher {
      *  about every pointer; otherwise about the one the event is ABOUT, which for
      *  a POINTER_DOWN/UP is not pointer 0 -- that fallback is single-touch. */
     private static void deliverFrame(VirtualTouchArbiter.Frame f) {
+        Activity a = ActivityHost.peek();
+        if (a == null) return;
         if (f.actionMasked == MotionEvent.ACTION_DOWN
                 || f.actionMasked == MotionEvent.ACTION_POINTER_DOWN) sTickPump.ensureRunning();
         MotionEvent ev = frameEvent(f);
-        Activity a = ActivityHost.peek();
-        if (a == null) { ev.recycle(); return; }
         if (deliverToTakenInputQueue(a, ev)) return;
         try { a.dispatchTouchEvent(ev); }
         catch (Throwable t) { NativeLog.w(TAG, "virtual touch dispatch: " + t); }
@@ -1443,6 +1444,7 @@ public final class TouchDispatcher {
                 VirtualTouchArbiter.Frame f = c.releaseAll(now);
                 if (f != null) frames.add(f);
             }
+            if (sAim != null) frames.addAll(sAim.releaseAll(now));
         }
         for (VirtualTouchArbiter.Frame f : frames) deliverFrame(f);
     }
@@ -1533,6 +1535,112 @@ public final class TouchDispatcher {
      *  delivers whatever frames they produce. */
     public static void macapkArbiterTick(long now) {
         for (VirtualTouchArbiter.Frame f : sArbiter.tick(now)) deliverFrame(f);
+        macapkAimTick(now);
+    }
+
+    // ---- P3-CONTROLS-AIM ----
+
+    private static volatile boolean sAimEnabled;
+    private static AimControl sAim;
+    private static int sAimW, sAimH;
+    /** Mouse-as-finger forced on at run time (Controls menu). In-memory only:
+     *  the runtime has no per-app host-settings store, so it resets per launch. */
+    private static volatile boolean sHostAsFingerForced;
+
+    public static void macapkSetHostAsFinger(boolean on) { sHostAsFingerForced = on; }
+    public static boolean macapkIsHostAsFinger() { return sHostAsFingerForced; }
+
+    /** Controls menu entry point: flip and return the new state. */
+    public static boolean macapkToggleHostAsFinger() {
+        sHostAsFingerForced = !sHostAsFingerForced;
+        return sHostAsFingerForced;
+    }
+
+    /** Relative host motion while native capture is engaged. An app View that
+     *  holds capture gets the deltas alone, and wins over host aim (which is
+     *  disengaged); otherwise host aim, if on, takes them. */
+    public static boolean macapkCapturedMotion(float dx, float dy) {
+        if (View.macapkCapturedMotion(dx, dy)) {
+            if (sAimEnabled) macapkAimSetEnabled(false);
+            return true;
+        }
+        return macapkAimMotion(dx, dy);
+    }
+
+    /** Native side: host aim was switched on / capture freed. */
+    public static void macapkAimEngage() { macapkAimSetEnabled(true); }
+    public static void macapkAimDisengage() { macapkAimSetEnabled(false); }
+    public static boolean macapkIsAimEnabled() { return sAimEnabled; }
+
+    private static final AimControl.PinchSink sAimPinch = (phase, x0, y0, x1, y1, now) ->
+        sStreams.pinch(phase, x0, y0, x1, y1, now, streamsAllowed(), streamsProfileActive());
+
+    /** The aim control for the current surface size, rebuilt (old pointers
+     *  lifted into `released`) when the size changes; null before a surface exists. */
+    private static AimControl aimFor(java.util.List<VirtualTouchArbiter.Frame> released) {
+        synchronized (TouchDispatcher.class) {
+            final int w = sSurfaceW, h = sSurfaceH;
+            if (w <= 0 || h <= 0) return null;
+            if (sAim != null && w == sAimW && h == sAimH) return sAim;
+            if (sAim != null) released.addAll(sAim.releaseAll(android.os.SystemClock.uptimeMillis()));
+            sAim = new AimControl(sArbiter, w, h, AimControl.DEFAULT_SENSITIVITY);
+            sAimW = w; sAimH = h;
+            sAim.setEngaged(sAimEnabled, android.os.SystemClock.uptimeMillis());
+            return sAim;
+        }
+    }
+
+    /** Pointer capture engaged (true) or freed (false) for aim / mouse-look. */
+    public static void macapkAimSetEnabled(boolean on) {
+        sAimEnabled = on;
+        java.util.List<VirtualTouchArbiter.Frame> frames = new java.util.ArrayList<>();
+        AimControl c = aimFor(frames);
+        if (c != null) frames.addAll(c.setEngaged(on, android.os.SystemClock.uptimeMillis()));
+        deliverFrames(frames);
+    }
+
+    /** Relative host motion while aim is on. False when aim is off (the caller
+     *  keeps its own path). */
+    public static boolean macapkAimMotion(float dx, float dy) {
+        if (!sAimEnabled) return false;
+        java.util.List<VirtualTouchArbiter.Frame> frames = new java.util.ArrayList<>();
+        AimControl c = aimFor(frames);
+        if (c != null) frames.addAll(c.mouseRel(dx, dy, android.os.SystemClock.uptimeMillis()));
+        deliverFrames(frames);
+        return true;
+    }
+
+    private static boolean macapkAimButton(boolean down) { return macapkAimButton(down, false); }
+
+    /** Left button edge (or, with `held`, a drag with it held) while aiming:
+     *  true when the click is the fire pointer's. */
+    private static boolean macapkAimButton(boolean down, boolean held) {
+        AimControl c;
+        synchronized (TouchDispatcher.class) { c = sAim; }
+        if (c == null || !c.ownsClick(held ? false : down)) return false;
+        if (held) return true;
+        VirtualTouchArbiter.Frame f = c.fire(down, android.os.SystemClock.uptimeMillis());
+        if (f != null) deliverFrame(f);
+        return true;
+    }
+
+    /** Scroll at (px, py) in surface pixels as a pinch centred there. */
+    private static boolean macapkAimScroll(float vscroll, float px, float py) {
+        java.util.List<VirtualTouchArbiter.Frame> frames = new java.util.ArrayList<>();
+        AimControl c = aimFor(frames);
+        deliverFrames(frames);
+        if (c == null) return false;
+        java.util.List<VirtualTouchArbiter.Frame> out =
+            c.scroll(vscroll, px, py, android.os.SystemClock.uptimeMillis(), sAimPinch);
+        if (out == null) return false;
+        deliverFrames(out);
+        return true;
+    }
+
+    private static void macapkAimTick(long now) {
+        AimControl c;
+        synchronized (TouchDispatcher.class) { c = sAim; }
+        if (c != null) deliverFrames(c.tick(now, sAimPinch));
     }
 
     // ---- the inject driver (MACAPK_INJECT_FILE) ----
@@ -2692,9 +2800,13 @@ public final class TouchDispatcher {
      *  @return true when the notch was delivered as ACTION_SCROLL. */
     public boolean dispatchWheel(float x, float y, float viewW, float viewH,
                                  float vscroll, float hscroll) {
-        if (!WHEEL_SCROLL_EVENT) return false;
         final Activity a = ActivityHost.peek();
         if (a == null) return false;
+        if (sAimEnabled && vscroll != 0f) {
+            final float s = macapkBackingScale();
+            if (macapkAimScroll(vscroll, x * s, (viewH - y) * s)) return true;
+        }
+        if (!WHEEL_SCROLL_EVENT) return false;
         final boolean taken = hasTakenInputQueue(a);
         if (!taken && !WheelScroll.ALL) return false;
         noteRealInput();
@@ -2864,8 +2976,16 @@ public final class TouchDispatcher {
      *  numbers map onto 1:1), the meta state, and the pointer in view points. */
     public void dispatchHostMouse(int buttonState, int metaState, float x, float y,
                                   float viewW, float viewH) {
+        if (sAimEnabled) {
+            final boolean wasP = (s_hostMouseButtons & MotionEvent.BUTTON_PRIMARY) != 0;
+            final boolean nowP = (buttonState & MotionEvent.BUTTON_PRIMARY) != 0;
+            if (wasP != nowP ? macapkAimButton(nowP) : (nowP && macapkAimButton(false, true))) {
+                s_hostMouseButtons = buttonState;
+                return;
+            }
+        }
         if ((s_hostMouseButtons & POINTER_DOWN_BUTTONS) == 0) {
-            s_hostAsFinger = !MOUSE_POINTER
+            s_hostAsFinger = sHostAsFingerForced || !MOUSE_POINTER
                     || (!NATIVE_QUEUE_MOUSE && hasTakenInputQueue(ActivityHost.peek()));
         }
         if (s_hostAsFinger) {

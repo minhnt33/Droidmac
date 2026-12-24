@@ -9796,6 +9796,9 @@ static const NSInteger kMacApkArrowPadMenuTag = 0x7418;
 // "Space Bar Taps Center" (com.macapk.loader.SpaceTap), the same shape again:
 // Space becomes a finger held at the centre of the surface.
 static const NSInteger kMacApkSpaceTapMenuTag = 0x7419;
+// P3-CONTROLS-AIM: "Mouse as Finger" (TouchDispatcher.macapkToggleHostAsFinger).
+static const NSInteger kMacApkHostFingerMenuTag = 0x741A;
+static const NSInteger kMacApkAimMenuTag = 0x741B;
 
 static bool controls_call(const char* clsName, const char* method, const char* sig);
 static bool tilt_call(const char* method, const char* sig) {
@@ -9887,6 +9890,7 @@ static bool controls_call(const char* clsName, const char* method, const char* s
 @end
 static MacApkAppearanceObserver* g_appearance_observer = nil;
 
+static void macapk_host_aim_toggle(void);   // P3-CONTROLS-AIM
 @interface MacApkControlsTarget : NSObject <NSMenuDelegate>
 @end
 @implementation MacApkControlsTarget
@@ -9917,6 +9921,16 @@ static MacApkAppearanceObserver* g_appearance_observer = nil;
     macapk::spacetap_call("toggle", "()Z");
     [self macapkRefreshArrowItems:[item menu]];
 }
+// P3-CONTROLS-AIM: host mouse look; cursor hidden, F2 frees it.
+- (void)macapkToggleAim:(NSMenuItem*)item {
+    macapk_host_aim_toggle();
+    [self macapkRefreshArrowItems:[item menu]];
+}
+// P3-CONTROLS-AIM: mouse-as-finger, in memory for this launch.
+- (void)macapkToggleHostFinger:(NSMenuItem*)item {
+    macapk::controls_call("com/macapk/loader/TouchDispatcher", "macapkToggleHostAsFinger", "()Z");
+    [self macapkRefreshArrowItems:[item menu]];
+}
 // Re-read every mode's checkmark from Java (see above). "None" is on only
 // when no profile AND none of the key modes is on.
 - (void)macapkRefreshArrowItems:(NSMenu*)menu {
@@ -9933,6 +9947,10 @@ static MacApkAppearanceObserver* g_appearance_observer = nil;
             on = pad;
         } else if ([it tag] == macapk::kMacApkSpaceTapMenuTag) {
             on = space;
+        } else if ([it tag] == macapk::kMacApkAimMenuTag) {   // P3-CONTROLS-AIM
+            on = macapk::controls_call("com/macapk/loader/TouchDispatcher", "macapkIsAimEnabled", "()Z");
+        } else if ([it tag] == macapk::kMacApkHostFingerMenuTag) {   // P3-CONTROLS-AIM
+            on = macapk::controls_call("com/macapk/loader/TouchDispatcher", "macapkIsHostAsFinger", "()Z");
         } else {
             NSString* name = (NSString*) [it representedObject];
             on = (name == nil) ? (active == nil && !tilt && !pad && !space)
@@ -10167,6 +10185,27 @@ static void install_controls_menu(NSMenu* mainMenu) {
                        "to hold. Remembered for this app."];
     [space setState:spacetap_call("isEnabled", "()Z") ? NSControlStateValueOn : NSControlStateValueOff];
     [menu addItem:space];
+    // P3-CONTROLS-AIM
+    NSMenuItem* aimItem = [[NSMenuItem alloc] initWithTitle:@"Aim (Mouse Look)"
+                                                     action:@selector(macapkToggleAim:)
+                                              keyEquivalent:@""];
+    [aimItem setTarget:g_controls_target];
+    [aimItem setTag:kMacApkAimMenuTag];
+    [aimItem setToolTip:@"Mouse movement aims one on-screen pointer and a left click fires, "
+                         "for games that do not capture the mouse themselves. F2 frees the cursor."];
+    [aimItem setState:controls_call("com/macapk/loader/TouchDispatcher", "macapkIsAimEnabled", "()Z")
+                          ? NSControlStateValueOn : NSControlStateValueOff];
+    [menu addItem:aimItem];
+    NSMenuItem* finger = [[NSMenuItem alloc] initWithTitle:@"Mouse as Finger"
+                                                    action:@selector(macapkToggleHostFinger:)
+                                             keyEquivalent:@""];
+    [finger setTarget:g_controls_target];
+    [finger setTag:kMacApkHostFingerMenuTag];
+    [finger setToolTip:@"The mouse acts as a touchscreen finger instead of an Android mouse. "
+                        "Applies to the next press; resets when the app restarts."];
+    [finger setState:controls_call("com/macapk/loader/TouchDispatcher", "macapkIsHostAsFinger", "()Z")
+                         ? NSControlStateValueOn : NSControlStateValueOff];
+    [menu addItem:finger];
 
     // Per-game key-binding profiles last, below their own separator.
     NSArray<NSString*>* files =
@@ -11193,9 +11232,10 @@ static void macapk_capture_hook_notify(const char* reason) {
     if (std::strcmp(reason, "signal") == 0 || std::strcmp(reason, "close") == 0
             || std::strcmp(reason, "exit") == 0) return;
     macapk::controls_call("android/view/View", "macapkNativeReleased", "()V");
+    macapk::controls_call("com/macapk/loader/TouchDispatcher", "macapkAimDisengage", "()V");   // P3-CONTROLS-AIM
 }
 
-static void macapk_capture_set(bool on) {
+static void macapk_capture_init(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         macapk::capture::Hooks& h = macapk::capture::hooks();
@@ -11211,10 +11251,33 @@ static void macapk_capture_set(bool on) {
             dispatch_resume(src);
         }
     });
+}
+
+static void macapk_capture_set(bool on) {
+    macapk_capture_init();
     void (^apply)(void) = ^{
-        if (on) macapk::capture::engage(); else macapk::capture::release("java");
+        if (on) {
+            // P3-CONTROLS-AIM: an app View asking for capture wins over host aim.
+            macapk::controls_call("com/macapk/loader/TouchDispatcher", "macapkAimDisengage", "()V");
+            macapk::capture::engage();
+        } else {
+            macapk::capture::release("java");
+        }
     };
     if ([NSThread isMainThread]) apply(); else dispatch_async(dispatch_get_main_queue(), apply);
+}
+
+// P3-CONTROLS-AIM: host-initiated mouse look. Engages native capture with no
+// owning View; an app that already holds capture keeps it.
+static void macapk_host_aim_toggle(void) {
+    macapk_capture_init();
+    if (macapk::controls_call("com/macapk/loader/TouchDispatcher", "macapkIsAimEnabled", "()Z")) {
+        macapk::capture::release("aim");   // notify hook disengages aim and lifts its pointers
+        return;
+    }
+    if (macapk::capture::engaged()) { NSBeep(); return; }
+    macapk::capture::engage();
+    macapk::controls_call("com/macapk/loader/TouchDispatcher", "macapkAimEngage", "()V");
 }
 
 namespace macapk {
@@ -11246,7 +11309,9 @@ static bool macapk_capture_motion(NSEvent* event) {
     JNIEnv* env = nullptr;
     if (macapk::g_touch_vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_21) != JNI_OK || !env)
         return true;
-    jclass cls = env->FindClass("android/view/View");
+    // P3-CONTROLS-AIM: one Java entry decides who gets the deltas: the app's
+    // capturing View if there is one, else host aim mode.
+    jclass cls = env->FindClass("com/macapk/loader/TouchDispatcher");
     if (!cls) { env->ExceptionClear(); return true; }
     if (jmethodID mid = env->GetStaticMethodID(cls, "macapkCapturedMotion", "(FF)Z")) {
         env->CallStaticBooleanMethod(cls, mid, (jfloat)[event deltaX], (jfloat)[event deltaY]);
