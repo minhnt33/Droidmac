@@ -3,7 +3,8 @@
 # loader jar) from a clean tree.
 #
 # Outputs land in runtime/build/:
-#   bin/macapk-runtime
+#   bin/macapk-runtime{,-legacy}
+#   bin/macapk-elfexec{,-legacy} (with translator)
 #   lib/macapk-loader.jar
 #   lib/android-framework.jar
 #
@@ -401,7 +402,6 @@ codesign --force --sign - "$BIN/libmacapk-binder.dylib"
 # coherent instead of reading a half-swapped one, the measurement-splitting
 # hazard debug/applock.sh documents ("Three sweeps were corrupted this way").
 # Same rule at every staging site below.
-ditto macapk-runtime "$BIN/macapk-runtime"
 # x18 preservation (Apple Silicon). Android arm64 .so code uses x18 as an
 # ordinary GPR, but macOS reserves x18 and XNU zeroes it on EVERY EL0 exception
 # return (syscalls AND async preemption), silently clobbering any live guest x18
@@ -448,14 +448,38 @@ fi
 # comment in jit-entitlements.plist makes AMFI reject the plist while
 # `plutil -lint` accepts it, and the resulting error names neither the file nor
 # the reason -- that cost real time on 2026-08-21.
-if ! codesign --force --options runtime --sign - \
-        --entitlements "$ENT" \
-        "$BIN/macapk-runtime"; then
-    echo "[build] FATAL: entitled codesign of macapk-runtime failed (see above)." >&2
-    echo "[build]        Refusing to ship a runtime without" >&2
-    echo "[build]        com.apple.security.custom-x18-abi-toggle." >&2
-    exit 1
-fi
+# CMake's POST_BUILD install_name_tool edits are complete. Keep its single
+# link intact and publish only after both images pass the signing gates.
+stage_guest_variants() (
+    local src="$1" name="${1##*/}" stage suffix image
+    stage="$(mktemp -d "$BIN/.variants.XXXXXX")"
+    trap 'rm -rf "$stage"' EXIT
+    ditto "$src" "$stage/$name"
+    vtool -set-build-version macos 15.0 12.0 -replace \
+        -output "$stage/$name-legacy" "$stage/$name"
+
+    for suffix in "" "-legacy"; do
+        image="$stage/$name$suffix"
+        if ! vtool -show-build "$image" | awk -v legacy="$suffix" '
+            $1 == "minos" && legacy && $2 !~ /^15[.]0$/ { bad = 1 }
+            $1 == "minos" { mins++ }
+            $1 == "sdk" {
+                sdks++
+                if (legacy ? $2 !~ /^12[.]0$/ : $2 !~ /^26([.][0-9]+)*$/) bad = 1
+            }
+            END { exit (bad || !sdks || mins != sdks) }
+        '; then
+            echo "[build] FATAL: unexpected SDK or deployment target in $image" >&2
+            exit 1
+        fi
+        codesign --force --options runtime --sign - --entitlements "$ENT" "$image"
+        "$RT_DIR/../debug/entitlements_check.sh" "$image"
+    done
+    ditto "$stage/$name" "$BIN/$name"
+    ditto "$stage/$name-legacy" "$BIN/$name-legacy"
+)
+stage_guest_variants macapk-runtime
+
 # AppClassLoader.findLibrary returns this stub's path so an APK's
 # System.loadLibrary("...") in <clinit> succeeds without us having to
 # load real ARM .so binaries yet. See locateStubLibrary() in Boot.java
@@ -534,24 +558,7 @@ if [[ -f "$TRANSLATOR_DIR/CMakeLists.txt" ]] && \
     # native EXECUTABLE (see runtime/src/apk_native_exec.cpp). It has to sit
     # in the SAME dir as the shim, because that is the directory
     # ReconcileApkNativeExecutables records for the child to dlopen from.
-    if [[ -x "$TRANSLATOR_BUILD/macapk-elfexec" ]]; then
-        ditto "$TRANSLATOR_BUILD/macapk-elfexec" "$BIN/macapk-elfexec"
-        # SAME entitlements as macapk-runtime, and for the same reason: this
-        # process runs guest Android arm64 code, so it needs
-        # com.apple.security.custom-x18-abi-toggle or XNU wipes the guest's x18
-        # on every EL0 exception return (the x18 hazard). Entitlements live
-        # INSIDE the Mach-O signature, so the copy the runtime drops into the
-        # app's data dir keeps them. (The sdk<13 vtool fallback that used to be
-        # mirrored here was removed at v1.0.1018 along with its twin above.)
-        # FATAL for the same reason as macapk-runtime above: this process runs
-        # guest arm64 code, so an unentitled copy corrupts x18 silently.
-        if ! codesign --force --options runtime --sign - \
-                --entitlements "$ENT" \
-                "$BIN/macapk-elfexec"; then
-            echo "[build] FATAL: entitled codesign of macapk-elfexec failed." >&2
-            exit 1
-        fi
-    fi
+    stage_guest_variants "$TRANSLATOR_BUILD/macapk-elfexec"
 elif [[ -f "$TRANSLATOR_DIR/CMakeLists.txt" ]]; then
     echo "[build] Skipping translator: capstone not installed."
     echo "           Install with: brew install capstone"
@@ -681,6 +688,7 @@ sync_payload_into() {  # $1 = a launcher bundle's Contents dir
     [[ -x "$c/MacOS/MacApk" ]] || return 0
     for pair in \
         "$BIN/macapk-runtime:Resources/macapk-runtime" \
+        "$BIN/macapk-runtime-legacy:Resources/macapk-runtime-legacy" \
         "$BIN/libGLESv2.dylib:Resources/libGLESv2.dylib" \
         "$BIN/libEGL.dylib:Resources/libEGL.dylib" \
         "$BIN/libvulkan.dylib:Resources/libvulkan.dylib" \
@@ -692,6 +700,7 @@ sync_payload_into() {  # $1 = a launcher bundle's Contents dir
         "$BIN/macapk-translator:bin/macapk-translator" \
         "$BIN/libmacapk-bionic-shim.dylib:bin/libmacapk-bionic-shim.dylib" \
         "$BIN/macapk-elfexec:bin/macapk-elfexec" \
+        "$BIN/macapk-elfexec-legacy:bin/macapk-elfexec-legacy" \
         "$BIN/libcapstone.5.dylib:bin/libcapstone.5.dylib" \
         "$BIN/libpng16.16.dylib:bin/libpng16.16.dylib" \
         "$BIN/libmacapk-app-stub.dylib:lib/libmacapk-app-stub.dylib" \
