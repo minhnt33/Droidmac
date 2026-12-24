@@ -34,7 +34,8 @@ PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 # linker can read (swiftc honours SDKROOT). One loud line when it acts.
 . "$SCRIPT_DIR/sdk_fallback.sh"
 LAUNCHER_DIR="$PROJECT_DIR/launcher"
-RUNTIME_BIN="$PROJECT_DIR/runtime/build/bin/macapk-runtime"
+RUNTIME_BIN_DIR="$PROJECT_DIR/runtime/build/bin"
+RUNTIME_BIN="$RUNTIME_BIN_DIR/macapk-runtime"
 BUILD_DIR="${MACAPK_BUILD_DIR:-$PROJECT_DIR/build}"
 APP_DIR="$BUILD_DIR/Droidmac.app"
 CONTENTS="$APP_DIR/Contents"
@@ -355,11 +356,12 @@ BIN_DIR="$CONTENTS/bin"
 LIB_DIR="$CONTENTS/lib"
 if [ -x "$RUNTIME_BIN" ]; then
     mkdir -p "$BIN_DIR" "$LIB_DIR"
-    cp "$RUNTIME_BIN" "$RESOURCES_DIR/macapk-runtime"
-    chmod +x "$RESOURCES_DIR/macapk-runtime"
-    echo "  Bundled Resources/macapk-runtime: $(du -h "$RESOURCES_DIR/macapk-runtime" | cut -f1)"
+    for name in macapk-runtime macapk-runtime-legacy; do
+        cp "$RUNTIME_BIN_DIR/$name" "$RESOURCES_DIR/$name"
+        chmod +x "$RESOURCES_DIR/$name"
+        echo "  Bundled Resources/$name: $(du -h "$RESOURCES_DIR/$name" | cut -f1)"
+    done
 
-    RUNTIME_BIN_DIR="$(dirname "$RUNTIME_BIN")"
     RUNTIME_LIB_DIR="$PROJECT_DIR/runtime/build/lib"
 
     # ANGLE: next to the runtime binary in Resources/, found at
@@ -475,12 +477,13 @@ if [ -x "$RUNTIME_BIN" ]; then
         echo "        disabled for this bundle. Run runtime/scripts/build.sh."
     fi
 
-    # macapk-elfexec sits next to the translator in the dev tree but was
-    # never bundled, so a bundle-launched run could not reach it at all.
-    if [ -f "$RUNTIME_BIN_DIR/macapk-elfexec" ]; then
-        cp "$RUNTIME_BIN_DIR/macapk-elfexec" "$BIN_DIR/macapk-elfexec"
-        chmod +x "$BIN_DIR/macapk-elfexec"
-        echo "  Bundled bin/macapk-elfexec: $(du -h "$BIN_DIR/macapk-elfexec" | cut -f1)"
+    # Translator-free dev builds omit elfexec. Otherwise require the pair.
+    if [ -f "$RUNTIME_BIN_DIR/macapk-elfexec" ] || [ -f "$RUNTIME_BIN_DIR/macapk-elfexec-legacy" ]; then
+        for name in macapk-elfexec macapk-elfexec-legacy; do
+            cp "$RUNTIME_BIN_DIR/$name" "$BIN_DIR/$name"
+            chmod +x "$BIN_DIR/$name"
+            echo "  Bundled bin/$name: $(du -h "$BIN_DIR/$name" | cut -f1)"
+        done
     fi
     # Vendored BouncyCastle provider jar (see main.cpp bcprov_jar / Boot.java).
     # Optional: absent just means BC-named crypto stays unavailable in the .app.

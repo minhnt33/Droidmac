@@ -67,6 +67,31 @@
 # macapk-runtime shows exactly those five keys; this script re-applies the
 # same flags rather than guessing at them.
 
+# build_dist.sh sources this step too, after its recursive relocation pass.
+# Only edit bundle copies. Keep the signature slot for codesign --force.
+prepare_guest_for_signing() (
+    local image="$1" stage
+    strip -S "$image"
+    case "$image" in
+        *-legacy)
+            stage="$(mktemp -d "$image.XXXXXX")"
+            trap 'rm -rf "$stage"' EXIT
+            vtool -set-build-version macos 15.0 12.0 -replace \
+                -output "$stage/image" "$image"
+            mv "$stage/image" "$image"
+            if ! vtool -show-build "$image" | awk '
+                $1 == "minos" { mins++; if ($2 !~ /^15[.]0$/) bad = 1 }
+                $1 == "sdk" { sdks++; if ($2 !~ /^12[.]0$/) bad = 1 }
+                END { exit (bad || !sdks || mins != sdks) }
+            '; then
+                echo "ERROR: expected macOS 15.0 / SDK 12.0 in $image" >&2
+                exit 1
+            fi
+            ;;
+    esac
+)
+if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then return 0; fi
+
 set -euo pipefail
 
 CONTENTS="${1:?usage: relink_bundle_deps.sh <contents_dir> <project_dir>}"
@@ -199,13 +224,8 @@ fi
 
 # ---- 4. macapk-runtime: point at the JRE stage_jre.sh already staged at
 # Resources/jre/. ----------------------------------------------------------
-RUNTIME_BIN="$RES_DIR/macapk-runtime"
-if [ -f "$RUNTIME_BIN" ] && [ -f "$JRE_DIR/lib/server/libjvm.dylib" ]; then
-    # The install_name_tool edits below print "will invalidate the code
-    # signature" warnings; that is expected -- this binary is re-signed (with
-    # its JIT/x18 entitlements) ~10 lines later. Do not strip the signature
-    # first: see unsign_before_edit above.
-
+relink_runtime() {
+    local RUNTIME_BIN="$1" OLD_JVM OLD_JLI JDK_RPATHS rp
     add_rpath_if_missing "$RUNTIME_BIN" "@executable_path/jre/lib/server"
     add_rpath_if_missing "$RUNTIME_BIN" "@executable_path/jre/lib"
     # The libjvm/libjli the runtime was LINKED against, read from the binary instead of
@@ -238,31 +258,31 @@ $JDK_RPATHS
 EOF_RPATHS
     # Loud instead of silent: an absolute libjvm/libjli left here boots only on this Mac.
     if otool -L "$RUNTIME_BIN" | awk 'NR > 1 {print $1}' | grep -Eq '^/.*/lib(jvm|jli)\.dylib$'; then
-        echo "  [relink] ERROR: Resources/macapk-runtime still links an absolute JDK library:" >&2
+        echo "  [relink] ERROR: $RUNTIME_BIN still links an absolute JDK library:" >&2
         otool -L "$RUNTIME_BIN" | grep -E 'lib(jvm|jli)\.dylib' >&2
         exit 1
     fi
+}
 
-    if [ -f "$ENTITLEMENTS" ]; then
-        codesign --force --options runtime --sign - \
-            --entitlements "$ENTITLEMENTS" "$RUNTIME_BIN"
-        # Now that the warnings are gone, ASSERT what they were warning about.
-        # Silencing a signature warning without checking the signature is how
-        # a broken re-sign ships quietly; this makes the failure loud instead.
-        if ! codesign --verify --strict "$RUNTIME_BIN" 2>/dev/null; then
-            echo "  [relink] ERROR: macapk-runtime failed codesign --verify after re-signing." >&2
-            exit 1
-        fi
-        echo "  [relink] re-signed Resources/macapk-runtime (--options runtime + jit-entitlements.plist)"
-    else
-        echo "  [relink] ERROR: $ENTITLEMENTS not found -- macapk-runtime was relinked but" >&2
-        echo "           NOT re-signed with entitlements. JIT/x18/mic/camera would be broken." >&2
-        exit 1
-    fi
-else
-    echo "  WARN: Resources/macapk-runtime or Resources/jre/lib/server/libjvm.dylib missing;" >&2
-    echo "        skipping the JVM relink (the runtime would fail to boot on a clean Mac)." >&2
-    echo "        Run stage_jre.sh before relink_bundle_deps.sh." >&2
+if [ ! -f "$JRE_DIR/lib/server/libjvm.dylib" ]; then
+    echo "  [relink] ERROR: missing bundled libjvm.dylib. Run stage_jre.sh first." >&2
+    exit 1
 fi
+
+guests=("$RES_DIR/macapk-runtime" "$RES_DIR/macapk-runtime-legacy")
+for image in "${guests[@]}"; do
+    relink_runtime "$image"
+done
+# elfexec links only libSystem and loads the shim dynamically. Translator-free
+# dev builds can omit both helpers, but a partial pair is a packaging error.
+if [ -f "$BIN_DIR/macapk-elfexec" ] || [ -f "$BIN_DIR/macapk-elfexec-legacy" ]; then
+    guests+=("$BIN_DIR/macapk-elfexec" "$BIN_DIR/macapk-elfexec-legacy")
+fi
+for image in "${guests[@]}"; do
+    prepare_guest_for_signing "$image"
+    codesign --force --options runtime --sign - --entitlements "$ENTITLEMENTS" "$image"
+    codesign --verify --strict "$image"
+    "$PROJECT_DIR/debug/entitlements_check.sh" "$image"
+done
 
 echo "  relink_bundle_deps.sh done"

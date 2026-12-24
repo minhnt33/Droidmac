@@ -222,6 +222,7 @@ fi
 # ---------------------------------------------------------------------------
 # Shared helpers.
 # ---------------------------------------------------------------------------
+. "$PROJECT_DIR/scripts/relink_bundle_deps.sh"
 dep_path() { otool -L "$1" | awk -v m="$2" '$1 ~ m {print $1; exit}'; }
 del_opt_rpaths() {  # remove any LC_RPATH that points into /opt or /usr/local
     local rp
@@ -233,7 +234,9 @@ del_opt_rpaths() {  # remove any LC_RPATH that points into /opt or /usr/local
 chg() {  # $1 binary  $2 match-substring  $3 new @rpath target
     local cur
     cur="$(dep_path "$1" "$2")"
-    [ -n "$cur" ] && install_name_tool -change "$cur" "$3" "$1" || true
+    if [ -n "$cur" ] && [ "$cur" != "$3" ]; then
+        install_name_tool -change "$cur" "$3" "$1"
+    fi
 }
 # @loader_path-relative path from a Mach-O file's directory to Contents/Frameworks.
 fw_rpath_for() { python3 -c "import os; print('@loader_path/'+os.path.relpath('$FW', os.path.dirname('$1')))"; }
@@ -253,12 +256,14 @@ fw_rpath_for() { python3 -c "import os; print('@loader_path/'+os.path.relpath('$
 #    JRE-relative ones.
 # ---------------------------------------------------------------------------
 echo "[2/6] Pointing runtime at bundled JRE..."
-chmod u+w "$RES/macapk-runtime"
-del_opt_rpaths "$RES/macapk-runtime"
-install_name_tool -add_rpath "@loader_path/jre/lib/server" "$RES/macapk-runtime" 2>/dev/null || true
-install_name_tool -add_rpath "@loader_path/jre/lib"        "$RES/macapk-runtime" 2>/dev/null || true
-chg "$RES/macapk-runtime" libjvm "@rpath/libjvm.dylib"
-chg "$RES/macapk-runtime" libjli "@rpath/libjli.dylib"
+for runtime in "$RES/macapk-runtime" "$RES/macapk-runtime-legacy"; do
+    chmod u+w "$runtime"
+    del_opt_rpaths "$runtime"
+    install_name_tool -add_rpath "@loader_path/jre/lib/server" "$runtime"
+    install_name_tool -add_rpath "@loader_path/jre/lib" "$runtime"
+    chg "$runtime" libjvm "@rpath/libjvm.dylib"
+    chg "$runtime" libjli "@rpath/libjli.dylib"
+done
 
 # ---------------------------------------------------------------------------
 # 3. Recursively bundle EVERY remaining non-system dylib into Frameworks/ and
@@ -390,7 +395,6 @@ fi
 # below. build_launcher.sh's dev stub is signed WITHOUT --options runtime, so
 # dev builds never showed it.
 [ -f "$RES/appstub/MacApkAppStub" ]  && sign "$RES/appstub/MacApkAppStub" --entitlements "$ENT" --identifier com.droidmac.appstub
-[ -f "$BIN/macapk-elfexec" ]         && sign "$BIN/macapk-elfexec" --entitlements "$ENT"
 [ -f "$BIN/macapk-installhelper" ]   && sign "$BIN/macapk-installhelper"
 # "Droidmac Location" (launcher/LocationHelperMain.swift): a nested app that must
 # keep the location entitlement, or TCC refuses it without a prompt.
@@ -399,7 +403,13 @@ fi
 # The system broker (SMAppService agent's BundleProgram) hosts a JVM: $ENT.
 [ -f "$APP/Contents/Helpers/macapk-system" ] && \
     sign "$APP/Contents/Helpers/macapk-system" --entitlements "$ENT" --identifier com.droidmac.system
-sign "$RES/macapk-runtime" --entitlements "$ENT"
+# Stamp after recursive relocation, immediately before signing each guest.
+guests=("$RES/macapk-runtime" "$RES/macapk-runtime-legacy"
+        "$BIN/macapk-elfexec" "$BIN/macapk-elfexec-legacy")
+for image in "${guests[@]}"; do
+    prepare_guest_for_signing "$image"
+    sign "$image" --entitlements "$ENT"
+done
 [ -f "$BIN/macapk-translator" ] && sign "$BIN/macapk-translator" --entitlements "$ENT"
 # 5d. seal the whole bundle last (entitlements on the launcher executable too)
 sign "$APP" --entitlements "$ENT"
@@ -412,10 +422,10 @@ if ! codesign --verify --deep --strict --verbose=2 "$APP" 2>&1 | sed 's/^/    /'
 fi
 # Every entitlement the runtime needs must have survived the re-sign. x18 loss is
 # SILENT (sporadic Unity/cocos guest corruption), so it gets its own gate.
-"$PROJECT_DIR/debug/entitlements_check.sh" "$RES/macapk-runtime" || exit 1
-if [ -f "$BIN/macapk-elfexec" ]; then
-    "$PROJECT_DIR/debug/entitlements_check.sh" "$BIN/macapk-elfexec" || exit 1
-fi
+for image in "${guests[@]}"; do
+    codesign --verify --strict "$image"
+    "$PROJECT_DIR/debug/entitlements_check.sh" "$image"
+done
 # The app stub too: without its device entitlements macOS refuses every app's
 # camera and microphone with no prompt (see the stub's signing above), and
 # nothing else would notice.
