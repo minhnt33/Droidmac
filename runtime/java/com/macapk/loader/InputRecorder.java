@@ -311,7 +311,23 @@ public final class InputRecorder {
         write(sRedactedAt, "type-redacted " + n);
     }
 
+    /** In-memory consumer of the recorded lines (MacroPlayer's macro capture). */
+    interface LineTap { void line(long ms, String body); }
+
+    private static volatile LineTap sTap;
+
+    /** Install (or clear with null) the line tap. Called with every line the file
+     *  writer would write, from inside the class lock: a tap may take only a leaf
+     *  lock (see MacroPlayer's lock order). It sees nothing while the recorder is
+     *  OFF or dead, because the hook sites never reach write(). */
+    static void setTap(LineTap tap) { sTap = tap; }
+
     private static void write(long t, String body) {
+        final LineTap tap = sTap;
+        if (tap != null) {
+            try { tap.line(t, body); }
+            catch (RuntimeException e) { NativeLog.w(TAG, "macro tap dropped a line: " + e); }
+        }
         if (sOut == null) return;
         try {
             String ln = "+" + t + " " + body + "\n";
