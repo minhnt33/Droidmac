@@ -1625,6 +1625,28 @@ public final class TouchDispatcher {
         macapkAimTick(now);
     }
 
+    /** Gamepad-to-touch: install the mapping so its frames reach the guest and
+     *  its right-stick aim ticks on the arbiter pump. Null removes it. */
+    public static void macapkInstallGamepadMapping(com.macapk.loader.controls.GamepadMapping m) {
+        com.macapk.loader.controls.GamepadMapping old = sGamepadMapping;
+        if (old != null) { old.detach(sArbiter); deliverFrames(old.releaseAll(android.os.SystemClock.uptimeMillis())); }
+        sGamepadMapping = m;
+        if (m != null) {
+            m.setFrameSink(TouchDispatcher::macapkGamepadFrames);
+            m.attach(sArbiter);
+        }
+        GamepadBridge.setMapping(m);
+    }
+
+    private static volatile com.macapk.loader.controls.GamepadMapping sGamepadMapping;
+
+    /** Mapped gamepad frames; also starts the pump, which a stick pushed past
+     *  the deadzone needs before any pointer is down. */
+    static void macapkGamepadFrames(java.util.List<VirtualTouchArbiter.Frame> frames) {
+        sTickPump.ensureRunning();
+        deliverFrames(frames);
+    }
+
     // ---- P3-CONTROLS-AIM ----
 
     private static volatile boolean sAimEnabled;

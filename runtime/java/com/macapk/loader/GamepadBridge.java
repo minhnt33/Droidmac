@@ -7,6 +7,7 @@ import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import com.macapk.loader.controls.GamepadMapping;
 
 /**
  * HOST GAME CONTROLLERS -> Android gamepads (MACAPK_GAMEPAD, default ON;
@@ -87,6 +88,66 @@ public final class GamepadBridge {
         }
     }
 
+    /** The gamepad-to-touch mapping, or null (the default: nothing is consumed). */
+    private static volatile GamepadMapping sMapping;
+
+    /** Host-gate observer of every native key delivery; null in production. */
+    private static volatile java.util.function.Consumer<KeyEvent> sKeyTap;
+
+    public static void macapkTestKeyTap(java.util.function.Consumer<KeyEvent> tap) { sKeyTap = tap; }
+
+    private static final long PAD_VERB_HANDLE = 0x70616400L;
+
+    /** Install (or, with null, remove) the gamepad-to-touch mapping and route
+     *  the `pad` inject verb through it. Whatever it leaves unmapped reaches
+     *  the app natively through a virtual controller, like a real press. */
+    public static void setMapping(GamepadMapping m) {
+        sMapping = m;
+        if (m == null) {
+            VirtualTouchArbiter.setInputListener(null);
+            return;
+        }
+        final PadVerbSink nativeSink = new PadVerbSink();
+        VirtualTouchArbiter.setInputListener(new VirtualTouchArbiter.InputListener() {
+            @Override public void onMouseRel(float dx, float dy) { }
+            @Override public void onPad(java.util.Map<String, Float> state) {
+                m.onPad(state, android.os.SystemClock.uptimeMillis(), nativeSink);
+            }
+        });
+    }
+
+    /** Unmapped `pad` verb input, as a virtual controller's state. */
+    private static final class PadVerbSink implements GamepadMapping.Native {
+        private int buttons;
+        private final float[] axes = new float[AX_COUNT];
+        private boolean connected;
+
+        @Override public void button(String name, boolean down) {
+            for (int i = 0; i < GamepadMapping.BUTTON_NAMES.length; i++) {
+                if (!GamepadMapping.BUTTON_NAMES[i].equals(name)) continue;
+                buttons = down ? buttons | BUTTONS[i][0] : buttons & ~BUTTONS[i][0];
+            }
+        }
+
+        @Override public void axis(String name, float value) {
+            switch (name) {
+                case "lx": axes[AX_X] = value; break;
+                case "ly": axes[AX_Y] = value; break;
+                case "rx": axes[AX_Z] = value; break;
+                case "ry": axes[AX_RZ] = value; break;
+                default: break;
+            }
+        }
+
+        @Override public void end() {
+            if (!connected) {
+                connected = true;
+                macapkTestConnect(PAD_VERB_HANDLE, "Mac.apk pad verb", 0, 0);
+            }
+            macapkTestState(PAD_VERB_HANDLE, buttons, axes);
+        }
+    }
+
     // ---- the native contract (gamecontroller_bridge.mm keeps the same bits) ----
     static final int BTN_A = 1 << 0, BTN_B = 1 << 1, BTN_X = 1 << 2, BTN_Y = 1 << 3,
             BTN_L1 = 1 << 4, BTN_R1 = 1 << 5, BTN_L2 = 1 << 6, BTN_R2 = 1 << 7,
@@ -136,6 +197,8 @@ public final class GamepadBridge {
         int buttons;
         final float[] axes = new float[AX_COUNT];
         final long[] downTime = new long[BUTTONS.length];
+        /** BTN_* bits whose current press went to the mapping, not the app. */
+        int consumedDown;
         Pad(long handle, int deviceId, int controllerNumber, int buttonMask) {
             this.handle = handle; this.deviceId = deviceId;
             this.controllerNumber = controllerNumber; this.buttonMask = buttonMask;
@@ -239,6 +302,7 @@ public final class GamepadBridge {
         synchronized (GamepadBridge.class) {
             for (int i = 0; i < BUTTONS.length; i++) {
                 if ((pad.buttons & BUTTONS[i][0]) == 0) continue;
+                if ((pad.consumedDown & BUTTONS[i][0]) != 0) continue;
                 ups.add(new KeyEvent(pad.downTime[i], now, KeyEvent.ACTION_UP, BUTTONS[i][1], 0, 0,
                         pad.deviceId, BUTTONS[i][2],
                         KeyEvent.FLAG_FROM_SYSTEM | KeyEvent.FLAG_CANCELED, SOURCE_KEYS));
@@ -284,12 +348,25 @@ public final class GamepadBridge {
                         float lt, float rt, float hatX, float hatY, boolean real) {
         final long now = android.os.SystemClock.uptimeMillis();
         final java.util.ArrayList<android.view.InputEvent> out = new java.util.ArrayList<>(4);
+        final java.util.ArrayList<com.macapk.loader.VirtualTouchArbiter.Frame> mapped =
+                new java.util.ArrayList<>(2);
+        // A mapped input is consumed here, before any native KeyEvent or
+        // joystick MotionEvent is built, so the app never sees it twice.
+        // The pad verb and ArrowPad are virtual: the verb already went through
+        // the mapping, and ArrowPad has no sticks to map.
+        final GamepadMapping map =
+                handle == PAD_VERB_HANDLE || handle == ArrowPad.HANDLE ? null : sMapping;
         boolean stickMoved = false;
         float stickX = 0f, stickY = 0f;
         final Pad pad;
         synchronized (GamepadBridge.class) {
             pad = sPads.get(handle);
             if (pad == null) return;
+            if (map != null && (map.consumesLeftStick() || map.consumesRightStick())) {
+                mapped.addAll(map.sticks(lx, ly, rx, ry, now));
+                if (map.consumesLeftStick()) { lx = 0f; ly = 0f; }
+                if (map.consumesRightStick()) { rx = 0f; ry = 0f; }
+            }
             buttons &= pad.buttonMask;
             final int changed = pad.buttons ^ buttons;
             for (int i = 0; changed != 0 && i < BUTTONS.length; i++) {
@@ -298,6 +375,18 @@ public final class GamepadBridge {
                 final boolean down = (buttons & bit) != 0;
                 if (down) pad.downTime[i] = now;
                 if (down && real && REAL_INPUT) TouchDispatcher.noteRealInputFromHostView();
+                // A release follows its press: only a press that was consumed has
+                // its release consumed, so a mapping installed or removed
+                // mid-hold never strands a native key down.
+                final boolean consumed = down
+                        ? map != null && map.consumesButton(GamepadMapping.BUTTON_NAMES[i])
+                        : (pad.consumedDown & bit) != 0;
+                if (down) pad.consumedDown = consumed ? pad.consumedDown | bit : pad.consumedDown & ~bit;
+                else pad.consumedDown &= ~bit;
+                if (consumed) {
+                    if (map != null) mapped.addAll(map.button(GamepadMapping.BUTTON_NAMES[i], down, now));
+                    continue;
+                }
                 KeyEvent ev = new KeyEvent(pad.downTime[i], now,
                         down ? KeyEvent.ACTION_DOWN : KeyEvent.ACTION_UP, BUTTONS[i][1], 0, 0,
                         pad.deviceId, BUTTONS[i][2], KeyEvent.FLAG_FROM_SYSTEM, SOURCE_KEYS);
@@ -331,6 +420,7 @@ public final class GamepadBridge {
         if (stickMoved && handle != ArrowPad.HANDLE && TiltControl.isEnabled()) {
             TiltControl.setStick(stickX, -stickY);
         }
+        if (map != null) map.emit(mapped);
         if (out.isEmpty()) return;
         if (sLoggedEvents < LOG_CAP) {
             sLoggedEvents++;
@@ -467,6 +557,8 @@ public final class GamepadBridge {
      *  not itself a fallback, run PhoneWindowManager.dispatchUnhandledKey's
      *  fallback for it. Returns whether the key (or its fallback) was handled. */
     static boolean dispatchKey(KeyEvent ev) {
+        final java.util.function.Consumer<KeyEvent> tap = sKeyTap;
+        if (tap != null) tap.accept(ev);
         final Activity active = ActivityHost.peek();
         boolean handled = deliverToFocusedWindow(active, ev);
         if (sLoggedDispatch < LOG_CAP) {
