@@ -84,7 +84,7 @@ public final class SystemClient {
         // The Mac's real home, captured before anything may repoint user.home
         // (SharedStorage.hostHome, same as the folders switch).
         return new java.io.File(SharedStorage.hostHome(),
-                "Library/Application Support/Mac.apk/use-google-gms");
+                "Library/Application Support/Droidmac/use-google-gms");
     }
 
     /** Whether `pkg` is installed as far as the broker knows: this app itself

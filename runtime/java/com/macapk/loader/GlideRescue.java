@@ -424,7 +424,7 @@ public final class GlideRescue {
         c.setRequestMethod("GET");
         c.setConnectTimeout(15_000);
         c.setReadTimeout(30_000);
-        c.setRequestProperty("User-Agent", "Mac.apk/1.0 GlideRescue");
+        c.setRequestProperty("User-Agent", "Droidmac/1.0 GlideRescue");
         c.setRequestProperty("Accept", "image/*");
         try {
             int code = c.getResponseCode();

@@ -9,7 +9,7 @@
 // write a token to a world-readable file. So: one store, one file, one lock.
 //
 // ---- WHERE THE SECRETS GO --------------------------------------------------
-// Default: a 0600 file under ~/Library/Application Support/Mac.apk/gms/. That is
+// Default: a 0600 file under ~/Library/Application Support/Droidmac/gms/. That is
 // the same protection Aurora Store's own token XML gets on a device, and the
 // same protection this runtime already gives installed_apps.json's neighbours.
 // The permissions are applied BEFORE any content is written (see save()), not
@@ -72,7 +72,7 @@ public final class GmsStore {
         String override = System.getenv("MACAPK_GMS_DIR");
         if (override != null && !override.isEmpty()) return new File(override);
         return new File(System.getProperty("user.home"),
-                "Library/Application Support/Mac.apk/gms");
+                "Library/Application Support/Droidmac/gms");
     }
 
     private static File file() { return new File(dir(), "gms_state.properties"); }

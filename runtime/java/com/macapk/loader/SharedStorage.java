@@ -66,7 +66,7 @@ public final class SharedStorage {
             // gate fails if anything recreates it, so do not put the old path
             // back here.
             root = System.getProperty("user.home")
-                    + "/Library/Caches/Mac.apk/scratch/android";
+                    + "/Library/Caches/Droidmac/scratch/android";
         }
         // java.io.File does not expand "~" (see Boot.java for why the raw env
         // fallback needs this).
@@ -323,7 +323,7 @@ public final class SharedStorage {
      *  not an env var, because a Dock-launched app gets no environment from the
      *  launcher (same reason as space-tap.properties). */
     public static File userFoldersOffFile() {
-        return new File(HOST_HOME, "Library/Application Support/Mac.apk/user-folders-off");
+        return new File(HOST_HOME, "Library/Application Support/Droidmac/user-folders-off");
     }
 
     /** True when the Settings switch is OFF and nothing overrides it: an explicit

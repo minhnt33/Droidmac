@@ -47,7 +47,7 @@ public final class AppUids {
     }
 
     private static File file() {
-        return new File(SharedStorage.hostHome(), "Library/Application Support/Mac.apk/app_uids.properties");
+        return new File(SharedStorage.hostHome(), "Library/Application Support/Droidmac/app_uids.properties");
     }
 
     /** The uid of `pkg` (allocating one on first sight). */

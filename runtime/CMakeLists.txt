@@ -249,7 +249,7 @@ add_executable(macapk-runtime ${MACAPK_RUNTIME_SOURCES})
 #
 # ⚠ WHY THIS CANNOT BE A BUNDLE PLIST. An INSTALLED app's stub execv()s this
 # binary from the SHARED runtime staging dir (~/Library/Application Support/
-# Mac.apk/runtime/), which is NOT inside any .app. After execv the process IS
+# Droidmac/runtime/), which is NOT inside any .app. After execv the process IS
 # this executable, so the .app's Info.plist never applies -- and macOS refuses a
 # TCC capability OUTRIGHT, WITHOUT PROMPTING, when the requesting code carries no
 # usage description. For a bare Mach-O the only place macOS looks is this

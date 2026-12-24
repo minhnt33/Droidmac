@@ -67,7 +67,7 @@ import java.util.Set;
  *  is `if (InputRecorder.ON) ...`, so a disabled recorder costs one constant test
  *  and allocates nothing. Two switches:
  *    MACAPK_RECORD_INPUT=<file | dir/>   explicit (=0 forces OFF, even with ENABLED);
- *    ~/Library/Application Support/Mac.apk/recordings/ENABLED  for Dock-launched
+ *    ~/Library/Application Support/Droidmac/recordings/ENABLED  for Dock-launched
  *        INSTALLED apps, which have no environment: each launch writes
  *        recordings/<pkg>_<YYYYmmdd-HHMMSS>.inject. Honoured ONLY when the runtime's
  *        android root is an installed bundle's (`<Name>.app/Contents/android`), and
@@ -118,7 +118,7 @@ public final class InputRecorder {
 
     static Path recordingsDir() {
         return Paths.get(System.getProperty("user.home"), "Library", "Application Support",
-                         "Mac.apk", "recordings");
+                         "Droidmac", "recordings");
     }
 
     private static boolean enabledByFolder() {

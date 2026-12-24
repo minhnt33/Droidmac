@@ -271,7 +271,7 @@ public class TelephonyManager {
     public String  getSimSerialNumber() { return null; }
     public String  getLine1Number()     { return null; }
     public String  getNetworkOperator() { return ""; }
-    public String  getNetworkOperatorName() { return "Mac.apk"; }
+    public String  getNetworkOperatorName() { return "Droidmac"; }
     public String  getNetworkCountryIso()   { return macapkHostCountryIso(); }
     public String  getSimOperator()     { return ""; }
     public String  getSimOperatorName() { return ""; }

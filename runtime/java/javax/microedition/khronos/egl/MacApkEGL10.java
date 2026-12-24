@@ -1675,7 +1675,7 @@ public final class MacApkEGL10 implements EGL10 {
 
     private String legacyQueryString(EGLDisplay display, int name) {
         switch (name) {
-            case EGL_VENDOR:     return "Mac.apk";
+            case EGL_VENDOR:     return "Droidmac";
             case EGL_VERSION:    return "1.4 Mac.apk";
             case EGL_EXTENSIONS: return "";
             default:             return "";

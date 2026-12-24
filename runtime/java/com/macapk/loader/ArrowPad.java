@@ -156,7 +156,7 @@ public final class ArrowPad {
 
     private static File storeFile() {
         return new File(System.getProperty("user.home")
-            + "/Library/Application Support/Mac.apk/arrow-pad.properties");
+            + "/Library/Application Support/Droidmac/arrow-pad.properties");
     }
 
     private static Properties store() {

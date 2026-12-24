@@ -8,7 +8,7 @@
 // an optimisation (warm delivery without waiting for an activation), never the
 // transport: every path that can lose the ring has a backstop.
 //
-// Path: ~/Library/Application Support/Mac.apk/run/door-<first 16 hex of
+// Path: ~/Library/Application Support/Droidmac/run/door-<first 16 hex of
 // SHA-256(canonical bundle path)>.sock. Both sides compute it from the bundle
 // path. AF_UNIX paths are limited to 103 bytes incl. NUL on Darwin (104-byte
 // sun_path); past 102 characters the doorbell is skipped and the backstops carry
@@ -34,7 +34,7 @@ final class CrossAppDoorbell {
 
     static File runDir() {
         return new File(System.getProperty("user.home"),
-                "Library/Application Support/Mac.apk/run");
+                "Library/Application Support/Droidmac/run");
     }
 
     /** The doorbell path for a bundle, or null when it would not fit. */

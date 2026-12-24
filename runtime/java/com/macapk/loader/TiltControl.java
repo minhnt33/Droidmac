@@ -263,7 +263,7 @@ public final class TiltControl {
 
     private static File storeFile() {
         String home = System.getProperty("user.home");
-        return new File(home + "/Library/Application Support/Mac.apk/tilt-control.properties");
+        return new File(home + "/Library/Application Support/Droidmac/tilt-control.properties");
     }
 
     private static Properties store() {

@@ -94,7 +94,7 @@ public class Build {
     // ⚠ v1.0.938: DERIVED from the fields below, not spelled independently.
     // It used to read "macapk/v2/arm64-v8a:.../PR1/0:user/release-keys", which
     // disagreed with our OWN Build fields in four of its eight components --
-    // brand macapk vs the old BRAND "Mac.apk", product v2 vs PRODUCT "macapk", device
+    // brand macapk vs the old BRAND "Droidmac", product v2 vs PRODUCT "macapk", device
     // arm64-v8a vs DEVICE "macapk", incremental 0 vs VERSION.INCREMENTAL "1".
     // AOSP's deriveFingerprint() BUILDS the string from those same properties
     // (Build.java, `$(BRAND)/$(PRODUCT)/$(DEVICE):$(RELEASE)/$(ID)/$(INCREMENTAL):$(TYPE)/$(TAGS)`),

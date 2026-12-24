@@ -4048,7 +4048,7 @@ bool CocoaInit() {
         // parent that sets MACAPK_HIDE_DOCK_ICON=1), use Accessory
         // policy so the runtime does NOT add its own Dock icon /
         // Cmd-Tab entry. Without this the user sees TWO Dock items
-        // ("Mac.apk" launcher + "macapk-runtime" child) which is
+        // ("Droidmac" launcher + "macapk-runtime" child) which is
         // confusing -- only the launcher should appear there.
         // Standalone CLI invocation still gets Regular policy so the
         // window is reachable via Cmd-Tab for debugging.
@@ -4127,11 +4127,11 @@ bool CocoaInit() {
         }
         // The window title shows the app's display name (MACAPK_APP_LABEL,
         // the same label the launcher's app drawer shows) instead of the
-        // package name / "Mac.apk". Used for the placeholder below and as the
+        // package name / "Droidmac". Used for the placeholder below and as the
         // fallback the Java Activity.activeWindowTitle() also honors.
         const char* appLabel = std::getenv("MACAPK_APP_LABEL");
         NSString* titleStr = (appLabel && appLabel[0])
-            ? [NSString stringWithUTF8String:appLabel] : @"Mac.apk";
+            ? [NSString stringWithUTF8String:appLabel] : @"Droidmac";
         // We don't install an NSApplicationDelegate; the runtime drives
         // its own event loop in CocoaRunLoop(). Without a delegate,
         // Cocoa would not auto-terminate when the last window closes
@@ -5924,7 +5924,7 @@ void* CocoaCreateWindow(const char* title) {
     // The window itself is a +1 alloc the pool cannot touch, and the body
     // runs synchronously, so draining on scope exit strands nothing.
     @autoreleasepool {
-        NSString* ns_title = macapk_titled(title ? [NSString stringWithUTF8String:title] : @"Mac.apk");
+        NSString* ns_title = macapk_titled(title ? [NSString stringWithUTF8String:title] : @"Droidmac");
         NSRect frame = NSMakeRect(0, 0, g_phone_w, g_phone_h);
         NSWindowStyleMask style = NSWindowStyleMaskTitled
                                 | NSWindowStyleMaskClosable
@@ -9600,7 +9600,7 @@ void CocoaSetWindowTitle(void* window, const char* title) {
 // whether the JVM happens to be ready. Only the SELECTION crosses into Java.
 static NSString* keybind_dir(void) {
     return [NSHomeDirectory() stringByAppendingPathComponent:
-            @"Library/Application Support/Mac.apk/keybinds"];
+            @"Library/Application Support/Droidmac/keybinds"];
 }
 
 static void keybind_set_active(NSString* name) {

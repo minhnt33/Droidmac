@@ -62,7 +62,7 @@ import java.util.Date;
 public final class PlatformSignature {
 
     private static final String SUBJECT_CN = "Mac.apk Platform";
-    private static final String SUBJECT_O  = "Mac.apk";
+    private static final String SUBJECT_O  = "Droidmac";
 
     private static final Object LOCK = new Object();
     private static byte[] sCertDer;

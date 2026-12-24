@@ -42,7 +42,7 @@ public final class GmsHttp {
      *  turns out to require a specific client string, that is an honest
      *  stopping point to report, not a string to quietly copy. */
     public static final String USER_AGENT =
-            "Mac.apk/" + version() + " (Linux; U; Android " + sdkRelease()
+            "Droidmac/" + version() + " (Linux; U; Android " + sdkRelease()
             + "; " + android.os.Build.MODEL + " Build/" + android.os.Build.ID + ")";
 
     private static final int CONNECT_TIMEOUT_MS = 15_000;

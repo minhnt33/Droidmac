@@ -2205,7 +2205,7 @@ static int RescueAppDataFromCodeDir(const fs::path& code_dir, const fs::path& da
 static void MacApkRunLockCloexec() {
     const char* home = std::getenv("HOME");
     if (!home || !home[0]) return;
-    const std::string run_dir = std::string(home) + "/Library/Application Support/Mac.apk/run/";
+    const std::string run_dir = std::string(home) + "/Library/Application Support/Droidmac/run/";
     for (int fd = 3; fd < 256; ++fd) {
         int flags = fcntl(fd, F_GETFD);
         if (flags < 0 || (flags & FD_CLOEXEC)) continue;
@@ -3435,7 +3435,7 @@ int main(int argc, char** argv) {
     // one of three "silent success-but-wrong path" bugs found on 2026-08-12.
     // The copy list was fixed, but a positive assertion HERE catches the next
     // omission from ANY producer (build_launcher.sh, the staged runtime under
-    // ~/Library/Application Support/Mac.apk/runtime, a future packager),
+    // ~/Library/Application Support/Droidmac/runtime, a future packager),
     // which is the reason it lives at the consumer.
     if (fs::exists(java_base_patch_dir)) {
         jvm_cfg.extra_options.push_back(
@@ -3507,7 +3507,7 @@ int main(int argc, char** argv) {
             std::error_code ecp;
             // The VERSION + runtime/ markers are load-bearing, not caution.
             // A bare "does probe/logs exist" test walked up from the STAGED
-            // runtime (~/Library/Application Support/Mac.apk/runtime/Resources/)
+            // runtime (~/Library/Application Support/Droidmac/runtime/Resources/)
             // to ~/Library and matched ~/Library/Logs, because the filesystem
             // is case-insensitive so "logs" == "Logs". Every Dock-launched app
             // therefore aimed -XX:ErrorFile at ~/Library/Logs/ directly rather

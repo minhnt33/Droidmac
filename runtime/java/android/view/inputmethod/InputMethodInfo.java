@@ -146,7 +146,7 @@ public final class InputMethodInfo implements android.os.Parcelable {
     public CharSequence loadLabel(android.content.pm.PackageManager pm) {
         // AOSP loads the service's own label; a hand-built descriptor carries
         // the one it was given.
-        return label != null ? label : "Mac.apk";
+        return label != null ? label : "Droidmac";
     }
     public int getSubtypeCount()     { return 0; }
     @Override public String toString() { return "InputMethodInfo{" + id + "}"; }

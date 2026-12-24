@@ -1474,7 +1474,7 @@ public final class PackageInstallerBackend {
      *  interrupted session never accumulates. */
     public static File stagingRoot() throws IOException {
         File dir = new File(System.getProperty("user.home"),
-                "Library/Application Support/Mac.apk/staging");
+                "Library/Application Support/Droidmac/staging");
         if (!dir.isDirectory() && !dir.mkdirs()) {
             throw new IOException("cannot create staging dir " + dir);
         }

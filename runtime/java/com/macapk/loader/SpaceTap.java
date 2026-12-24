@@ -104,7 +104,7 @@ public final class SpaceTap {
 
     private static File storeFile() {
         return new File(System.getProperty("user.home")
-            + "/Library/Application Support/Mac.apk/space-tap.properties");
+            + "/Library/Application Support/Droidmac/space-tap.properties");
     }
 
     private static Properties store() {

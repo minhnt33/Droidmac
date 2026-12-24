@@ -101,7 +101,7 @@ public class AudioEffect {
         d.uuid = (uuid != null && !uuid.equals(EFFECT_TYPE_NULL)) ? uuid : d.type;
         d.connectMode = EFFECT_INSERT;
         d.name = "";
-        d.implementor = "Mac.apk";
+        d.implementor = "Droidmac";
         return d;
     }
 

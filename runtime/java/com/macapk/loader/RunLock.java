@@ -33,7 +33,7 @@ public final class RunLock {
     private static volatile int sFd = -1;
 
     static File runDir() {
-        return new File(SharedStorage.hostHome(), "Library/Application Support/Mac.apk/run");
+        return new File(SharedStorage.hostHome(), "Library/Application Support/Droidmac/run");
     }
 
     /** Take the run lock if we have an installed identity and it is free. */

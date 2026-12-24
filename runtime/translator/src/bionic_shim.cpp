@@ -34838,7 +34838,7 @@ static std::map<std::string, std::string>& macapk_prop_table() {
     // MACAPK_PAIRIP_DEV_PROPS=<getprop-dump> (DIAGNOSTIC, default OFF, cont.254/255): pairip's harvest
     // FUN_0002c5b4 reads ~38 ro.build.*/ro.product.* props (via __system_property_read_callback, which
     // reads THIS table directly -- NOT _get) and folds them into the program buffer; our synthetic
-    // identity (brand "Mac.apk", ro.hardware "apple_silicon", sdk 36, fingerprint "Mac.apk/macapk/...")
+    // identity (brand "Droidmac", ro.hardware "apple_silicon", sdk 36, fingerprint "Droidmac/macapk/...")
     // is unlike ANY real Android device, a candidate carrier for the buffer[0x2b5] divergence (record ~0).
     // Loading the captured device getprop (format "[key]: [value]") HERE, before the synthetic seeding,
     // makes it authoritative: the later synthetic ro.* puts are refused (read-only, already set), so every
@@ -43112,7 +43112,7 @@ static bool macapk_host_storage_path(const std::string& s, std::string* out) {
 // special-access grant store (the limit is stated below). The store is
 // macapk-installhelper's record of the
 // user's answer to "Allow <app> to access all files?"
-// (~/Library/Application Support/Mac.apk/appops/app-ops.json, plus the helper's
+// (~/Library/Application Support/Droidmac/appops/app-ops.json, plus the helper's
 // signing key beside it). It is a plain host path, outside every Android
 // prefix, so before this every remap branch passed it through untouched
 // (`return s;` at the tail) and a guest .so could fopen(..., "w") its own grant.
@@ -43135,7 +43135,7 @@ static bool macapk_host_storage_path(const std::string& s, std::string* out) {
 // *at shim.
 //
 // ONLY that directory, deliberately not the whole Mac.apk support dir: the
-// staged shared runtime lives there too (.../Mac.apk/runtime -- libjvm, this
+// staged shared runtime lives there too (.../Droidmac/runtime -- libjvm, this
 // shim, the translated libraries' loader), and guests legitimately open files
 // named by /proc/self/maps and dladdr (pairip does exactly that), so denying the
 // parent would break them. The directory holds nothing a guest needs.
@@ -43207,7 +43207,7 @@ static const std::vector<std::string>& macapk_store_block_dirs() {
         // user.home, as SpecialAccessStore reads it: the passwd entry. $HOME
         // too when it differs -- ADDED, never instead (see the header).
         std::vector<std::string> literal;
-        static const char kRel[] = "/Library/Application Support/Mac.apk/appops";
+        static const char kRel[] = "/Library/Application Support/Droidmac/appops";
         if (const struct passwd* pw = ::getpwuid(::getuid())) {
             if (pw->pw_dir && *pw->pw_dir) literal.push_back(std::string(pw->pw_dir) + kRel);
         }

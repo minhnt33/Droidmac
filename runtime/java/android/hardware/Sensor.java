@@ -123,7 +123,7 @@ public final class Sensor {
 
     public int    getType()         { return type; }
     public String getName()         { return name; }
-    public String getVendor()       { return "Mac.apk"; }
+    public String getVendor()       { return "Droidmac"; }
     public int    getVersion()      { return 1; }
     public String getStringType()   { return stringType; }
     public float  getMaximumRange() { return maxRange; }

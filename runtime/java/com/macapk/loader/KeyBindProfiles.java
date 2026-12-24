@@ -75,12 +75,12 @@ public final class KeyBindProfiles {
     // ---- storage -----------------------------------------------------------
     //
     // Alongside the Swift launcher's own state, which already lives at
-    // ~/Library/Application Support/Mac.apk/installed_apps.json -- one location
+    // ~/Library/Application Support/Droidmac/installed_apps.json -- one location
     // for user-level Mac.apk state rather than inventing a second.
 
     private static File profilesDir() {
         String home = System.getProperty("user.home");
-        return new File(home + "/Library/Application Support/Mac.apk/keybinds");
+        return new File(home + "/Library/Application Support/Droidmac/keybinds");
     }
 
     private static File profileFile(String name) {

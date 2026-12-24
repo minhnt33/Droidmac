@@ -43,7 +43,7 @@ final class SettingsStore {
             // "~/Documents/android" until 2026-08-12 -- that shared root is
             // DELETED and A13_NO_LEGACY_ROOT fails if anything recreates it.
             root = System.getProperty("user.home", ".")
-                    + "/Library/Caches/Mac.apk/scratch/android";
+                    + "/Library/Caches/Droidmac/scratch/android";
         }
         if (root.equals("~") || root.startsWith("~/")) {
             String home = System.getProperty("user.home");
@@ -303,7 +303,7 @@ final class SettingsStore {
             if (!st.isPresent()) return null;
             long boot = st.get().getEpochSecond();
             java.io.File f = new java.io.File(com.macapk.loader.SharedStorage.hostHome(),
-                    "Library/Application Support/Mac.apk/boot_count");
+                    "Library/Application Support/Droidmac/boot_count");
             f.getParentFile().mkdirs();
             try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(f, "rw");
                  java.nio.channels.FileLock lock = raf.getChannel().lock()) {

@@ -1814,7 +1814,7 @@ public final class Boot {
             // DELETED and A13_NO_LEGACY_ROOT in the install gate fails if
             // anything recreates it, so do not put the old path back.
             androidRoot = System.getProperty("user.home")
-                    + "/Library/Caches/Mac.apk/scratch/android";
+                    + "/Library/Caches/Droidmac/scratch/android";
         }
         // Defense in depth: expand a leading "~". The native runtime
         // normally hands us an already-expanded path via the

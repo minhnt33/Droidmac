@@ -479,7 +479,7 @@ public final class SystemServer {
     static File systemDir() {
         String root = System.getenv("MACAPK_BROKER_ROOT");
         if (root != null && !root.isEmpty()) return new File(root, "data/system_ce/0");
-        return new File(SharedStorage.hostHome(), "Library/Application Support/Mac.apk/system_ce/0");
+        return new File(SharedStorage.hostHome(), "Library/Application Support/Droidmac/system_ce/0");
     }
 
     private AccountsService accounts;
@@ -798,7 +798,7 @@ public final class SystemServer {
     static File readyFile() {
         String f = System.getenv("MACAPK_BROKER_READY_FILE");
         if (f != null && !f.isEmpty()) return new File(f);
-        return new File(System.getProperty("user.home"), "Library/Application Support/Mac.apk/run/system-ready");
+        return new File(System.getProperty("user.home"), "Library/Application Support/Droidmac/run/system-ready");
     }
 
     private static void writeReady(String started) { writeReady(started, ""); }

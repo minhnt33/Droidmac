@@ -73,7 +73,7 @@ bool On(){
         if(env&&std::string(env)=="1")return true;
         const passwd* pw=getpwuid(getuid());
         if(!pw||!pw->pw_dir)return true;
-        std::string off=std::string(pw->pw_dir)+"/Library/Application Support/Mac.apk/no-touch-id";
+        std::string off=std::string(pw->pw_dir)+"/Library/Application Support/Droidmac/no-touch-id";
         return access(off.c_str(),F_OK)!=0;
     }();
     return on;
@@ -175,7 +175,7 @@ void Finish(std::shared_ptr<Request> request,int error,int type){
 }
 // ---- The prompt, shown by the app's own launcher when it can be ----
 // macOS names a LocalAuthentication prompt after the program that asks: its
-// embedded CFBundleName ("Mac.apk" for this runtime), else its file name, never
+// embedded CFBundleName ("Droidmac" for this runtime), else its file name, never
 // the bundle it was launched from. So a prompt shown here reads "Mac.apk is
 // trying to ...", whichever app asked. The app's launcher stub is its bundle's
 // own executable, which macOS names after the app (with its icon), so the

@@ -233,7 +233,7 @@ jint Cocoa_phoneHeight(JNIEnv*, jclass) { return CocoaPhoneHeight(); }
 void Cocoa_runLoop(JNIEnv*, jclass) { CocoaRunLoop(); }
 
 jlong Cocoa_createWindow(JNIEnv* env, jclass, jstring title_j) {
-    const char* title = title_j ? env->GetStringUTFChars(title_j, nullptr) : "Mac.apk";
+    const char* title = title_j ? env->GetStringUTFChars(title_j, nullptr) : "Droidmac";
     void* handle = CocoaCreateWindow(title);
     if (title_j) env->ReleaseStringUTFChars(title_j, title);
     return reinterpret_cast<jlong>(handle);

@@ -19,7 +19,7 @@
 //     a SEPARATE PROCESS that identifies the calling app from its parent process
 //     (never from arguments) and asks the user through a CFUserNotification that
 //     a system process draws. The helper records the answer in
-//     ~/Library/Application Support/Mac.apk/appops/app-ops.json.
+//     ~/Library/Application Support/Droidmac/appops/app-ops.json.
 //   * THIS CLASS NEVER WRITES. It reads that file, and it believes an entry only
 //     when (a) it carries an ECDSA P-256 signature that verifies against the
 //     helper's public key (signing-key.pub beside the store; the private half
@@ -143,7 +143,7 @@ public final class SpecialAccessStore {
     public static File storeFile() { return STORE_FILE; }
     static File defaultStoreFile() {
         return new File(SharedStorage.hostHome(),
-                "Library/Application Support/Mac.apk/appops/app-ops.json");
+                "Library/Application Support/Droidmac/appops/app-ops.json");
     }
     static File publicKeyFile() {
         File dir = STORE_FILE.getParentFile();
@@ -159,7 +159,7 @@ public final class SpecialAccessStore {
     static File registryFile() { return defaultRegistryFile(); }
     static File defaultRegistryFile() {
         return new File(SharedStorage.hostHome(),
-                "Library/Application Support/Mac.apk/installed_apps.json");
+                "Library/Application Support/Droidmac/installed_apps.json");
     }
 
     // ---- the snapshot ------------------------------------------------------

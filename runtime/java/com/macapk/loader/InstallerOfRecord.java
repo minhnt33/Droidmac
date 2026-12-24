@@ -32,7 +32,7 @@ public final class InstallerOfRecord {
         String o = System.getenv("MACAPK_INSTALLER_RECORD_FILE");
         if (o != null && !o.isEmpty()) return new File(o);
         return new File(System.getProperty("user.home"),
-                "Library/Application Support/Mac.apk/installer-of-record.properties");
+                "Library/Application Support/Droidmac/installer-of-record.properties");
     }
 
     private static Properties load() {

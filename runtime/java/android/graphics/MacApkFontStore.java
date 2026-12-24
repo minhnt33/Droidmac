@@ -38,7 +38,7 @@
 //   - a SIGKILL at any instant leaves nothing, a complete file, or a *.part
 //     that the next process purges.
 //
-// WHERE. ~/Library/Caches/MacApk/fonts -- "MacApk", NOT "Mac.apk": no path of
+// WHERE. ~/Library/Caches/MacApk/fonts -- "MacApk", NOT "Droidmac": no path of
 // ours may contain the substring ".apk", because guests that locate their APK
 // by splitting a path at the first ".apk" split OURS instead (Among Us,
 // v1.0.1634; see runtime/src/apk_unpacker.cpp "'.apk' MUST NOT APPEAR"). The

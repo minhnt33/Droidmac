@@ -1154,7 +1154,7 @@ public final class MacApkPackageManager extends PackageManager {
     // ---- The installed-apps registry (G9, v1.0.953) --------------------------
     //
     // WHAT: Mac.apk installs every APK as its own macOS .app bundle and records
-    // it in ~/Library/Application Support/Mac.apk/installed_apps.json (written
+    // it in ~/Library/Application Support/Droidmac/installed_apps.json (written
     // ONLY by the Swift side: RegistryStore in launcher/InstallCore.swift,
     // schema 2, atomic tmp+fsync+rename -- so a reader always sees a complete
     // old or complete new file and needs no lock). Those packages ARE installed
@@ -1243,7 +1243,7 @@ public final class MacApkPackageManager extends PackageManager {
                 return new java.io.File(override);
             }
             return new java.io.File(System.getProperty("user.home"),
-                "Library/Application Support/Mac.apk/installed_apps.json");
+                "Library/Application Support/Droidmac/installed_apps.json");
         }
 
         /** One parse of the file: the installed rows, plus the packages the
@@ -1884,7 +1884,7 @@ public final class MacApkPackageManager extends PackageManager {
 
     /** The row's APK -- or, when that file is gone, the bundle's INSTALLED
      *  base.apk. v1.0.1639: rows written before v1.0.1585 record apkPath in the
-     *  ~/Library/Application Support/Mac.apk/apks retention dir, which was
+     *  ~/Library/Application Support/Droidmac/apks retention dir, which was
      *  dropped on 2026-09-19 (22 of 24 rows on the owner's machine), so every
      *  such package degraded to the thin row: no signatures, no min/target SDK,
      *  no metaData, no splits. The installed copy is
