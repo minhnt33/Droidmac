@@ -16,8 +16,13 @@
 # (the then-bundled `apktool` was the 2026-08-14 case) silently no-ops on a
 # real user's machine even though it works fine from a developer's terminal.
 #
+# Bundle audit usage:
+#   scripts/audit_bundle_deps.sh [path/to/Droidmac.app] [--sdk-map path]
+# An optional SDK map contains `<relative-path-glob> <minos-max>` per line;
+# unmatched files use 15.0. `AUDIT_SDK_MAP` may supply the map path.
+#
 # Usage:
-#   scripts/audit_bundle_deps.sh [path/to/Droidmac.app]
+#   scripts/audit_bundle_deps.sh [path/to/Droidmac.app] [--sdk-map path]
 #
 # Exit code: 0 if fully self-contained, 1 if any external dependency found.
 # Always prints the full otool -L output for every Mach-O, so this doubles
@@ -37,20 +42,87 @@ echo
 
 any_external=0
 file_count=0
+sdk_map="${AUDIT_SDK_MAP:-}"
+if [ "${2:-}" = "--sdk-map" ]; then
+    if [ -z "${3:-}" ]; then
+        echo "ERROR: --sdk-map requires a file path." >&2
+        exit 2
+    fi
+    sdk_map="$3"
+elif [ -n "${2:-}" ]; then
+    echo "ERROR: unexpected argument: $2" >&2
+    exit 2
+fi
+if [ -n "$sdk_map" ] && [ ! -f "$sdk_map" ]; then
+    echo "ERROR: SDK map not found: $sdk_map" >&2
+    exit 2
+fi
+
+version_gt() {
+    local left="$1" right="$2" lpart rpart i
+    local -a lparts rparts
+    IFS=. read -r -a lparts <<< "$left"
+    IFS=. read -r -a rparts <<< "$right"
+    for ((i=0; i<3; i++)); do
+        lpart="${lparts[$i]:-0}"; rpart="${rparts[$i]:-0}"
+        [[ "$lpart" =~ ^[0-9]+$ && "$rpart" =~ ^[0-9]+$ ]] || return 2
+        ((10#$lpart > 10#$rpart)) && return 0
+        ((10#$lpart < 10#$rpart)) && return 1
+    done
+    return 1
+}
+max_for_file() {
+    local rel="$1" pattern maximum
+    local result="15.0"
+    [ -n "$sdk_map" ] || { printf '%s' "$result"; return; }
+    while read -r pattern maximum extra; do
+        [ -z "${pattern:-}" ] && continue
+        [[ "$pattern" = \#* ]] && continue
+        if [ -z "${maximum:-}" ] || [ -n "${extra:-}" ] || ! [[ "$maximum" =~ ^[0-9]+([.][0-9]+){1,2}$ ]]; then
+            echo "ERROR: malformed SDK map line: $pattern ${maximum:-}" >&2
+            return 2
+        fi
+        if [[ "$rel" == $pattern ]]; then result="$maximum"; fi
+    done < "$sdk_map"
+    printf '%s' "$result"
+}
 
 # Find every regular file under Contents/ and let `file` decide if it's
 # Mach-O (covers binaries with no +x bit, e.g. some dylibs, and skips
 # non-Mach-O resources like jars/pngs/plists without hardcoding names).
 while IFS= read -r -d '' f; do
-    magic="$(file -b "$f" 2>/dev/null)"
+    magic="$(file -b "$f" 2>/dev/null || true)"
+    [[ "$magic" == Mach-O* ]] || continue
+    file_arch="unknown"
     case "$magic" in
-        Mach-O*) ;;
-        *) continue ;;
+        *arm64*) file_arch="arm64" ;;
+        *x86_64*) file_arch="x86_64" ;;
+        *i386*) file_arch="i386" ;;
     esac
     file_count=$((file_count + 1))
     rel="${f#"$APP"/}"
 
     echo "--- $rel ---"
+    if builds="$(vtool -show-build "$f" 2>&1)"; then
+        :
+    else
+        echo "    BUILD ERROR: $builds"
+        any_external=1
+        builds=""
+    fi
+    printf '%s\n' "$builds" | awk -v default_arch="$file_arch" '
+        /architecture / { arch=$0; sub(/^.*architecture /,"",arch); sub(/[^[:alnum:]_].*$/, "", arch) }
+        /^[[:space:]]*minos / { minos=$2 }
+        /^[[:space:]]*sdk / { sdk=$2; printf "    BUILD arch=%s minos=%s sdk=%s\n", (arch==""?default_arch:arch), (minos==""?"unknown":minos), (sdk==""?"unknown":sdk) }
+    '
+    max_minos="$(max_for_file "$rel")" || { any_external=1; max_minos=15.0; }
+    while IFS= read -r minos; do
+        [ -n "$minos" ] || continue
+        if version_gt "$minos" "$max_minos"; then
+            echo "    FAIL: minos $minos exceeds allowed $max_minos"
+            any_external=1
+        fi
+    done < <(printf '%s\n' "$builds" | awk '/^[[:space:]]*minos / {print $2}')
     otool -L "$f" 2>&1 | sed 's/^/    /'
 
     # otool -L prints one un-indented "<path>[ (architecture X)]:" header
@@ -80,6 +152,15 @@ while IFS= read -r -d '' f; do
     if [ -n "$external_for_file" ]; then
         printf "%b" "$external_for_file"
     fi
+
+    while IFS= read -r line; do
+        case "$line" in
+            *"/opt/homebrew"*|*"/usr/local/Cellar"*|*"/usr/local/opt"*)
+                echo "    EXTERNAL RPATH: $line"
+                any_external=1
+                ;;
+        esac
+    done < <(otool -l "$f" 2>/dev/null)
 done < <(find "$APP/Contents" -type f -print0)
 
 echo
