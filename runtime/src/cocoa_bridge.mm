@@ -61,6 +61,7 @@ namespace macapk { static void MacApkOverlayAttach(NSWindow* w); }
 #include <signal.h>         // SIGKILL
 #include <time.h>           // clock_gettime(CLOCK_REALTIME) -- the [quit] timeline
 #include "macapk/native_methods.h"   // JavaVsyncFire -- the Java Choreographer vsync
+#include "macapk/window_prefs.h"     // P4-WINDOW-MENU: per-app mute + window level
 
 // MACAPK_NO_ACTIVATE=1 (HARNESS ONLY, default off; amongus-key-tap-move lane,
 // 2026-10-01): show the window BEHIND every other window, WITHOUT activating the
@@ -10593,6 +10594,99 @@ static void macapk_camera_menu_handler(void) {
     if (mainMenu) install_camera_menu(mainMenu);
 }
 
+// ---- Window menu: Always on Top + Mute Audio (P4-WINDOW-MENU) ---------------
+// Logic lives in macapk/window_prefs.h so a host test covers it. Mute is stored
+// per app and pushed to audio_backend.mm by name (dlsym, like the other
+// cross-image hooks); the level change touches only our own window.
+}  // namespace macapk -- ObjC classes need global scope; reopened below
+@interface MacApkWindowMenuTarget : NSObject <NSMenuItemValidation>
+- (instancetype)initWithKey:(NSString*)key;
+- (void)applySavedMute;
+@end
+@implementation MacApkWindowMenuTarget {
+    NSString* _key;
+}
+- (instancetype)initWithKey:(NSString*)key {
+    if ((self = [super init])) _key = [key copy];
+    return self;
+}
+- (void)dealloc {
+    [_key release];
+    [super dealloc];
+}
+- (NSString*)home {
+    const char* h = std::getenv("HOME");
+    return (h && *h) ? [NSString stringWithUTF8String:h] : NSHomeDirectory();
+}
+- (BOOL)muted {
+    return macapk::wprefs::MutedFor([[self home] UTF8String], [_key UTF8String]);
+}
+- (void)pushMute:(BOOL)on {
+    static void (*fn)(int) = (void (*)(int)) dlsym(RTLD_DEFAULT, "macapk_audio_set_user_mute");
+    if (fn) fn(on ? 1 : 0);
+    else std::fprintf(stderr, "[W] cocoa: macapk_audio_set_user_mute not found; mute not applied\n");
+}
+- (void)macapkToggleOnTop:(id)sender {
+    NSWindow* w = macapk::g_placeholder_window;
+    if (!w) return;
+    const bool on = !macapk::wprefs::IsOnTop((long)[w level]);
+    [w setLevel:(NSWindowLevel)macapk::wprefs::LevelFor(on)];
+    std::fprintf(stderr, "%s\n", macapk::wprefs::LevelLogLine(on).c_str());
+}
+- (void)macapkToggleMute:(id)sender {
+    const BOOL on = ![self muted];
+    if (!macapk::wprefs::SetMutedFor([[self home] UTF8String], [_key UTF8String], on))
+        std::fprintf(stderr, "[W] cocoa: mute %s applies to this run only (not saved)\n",
+                     on ? "on" : "off");
+    [self pushMute:on];
+}
+- (BOOL)validateMenuItem:(NSMenuItem*)item {
+    if ([item action] == @selector(macapkToggleOnTop:)) {
+        [item setState:(macapk::g_placeholder_window &&
+                        macapk::wprefs::IsOnTop((long)[macapk::g_placeholder_window level]))
+                           ? NSControlStateValueOn : NSControlStateValueOff];
+        return macapk::g_placeholder_window != nil;
+    }
+    if ([item action] == @selector(macapkToggleMute:))
+        [item setState:[self muted] ? NSControlStateValueOn : NSControlStateValueOff];
+    return YES;
+}
+- (void)applySavedMute {
+    if ([self muted]) [self pushMute:YES];
+}
+@end
+namespace macapk {
+static MacApkWindowMenuTarget* g_window_menu_target = nil;
+
+static void install_window_menu(NSMenu* mainMenu, NSString* appTitle) {
+    const char* key_source = "";
+    const std::string app_key = macapk::wprefs::AppKey([appTitle UTF8String] ?: "", &key_source);
+    std::fprintf(stderr, "[I] cocoa: window prefs key '%s' from %s\n", app_key.c_str(), key_source);
+    g_window_menu_target = [[MacApkWindowMenuTarget alloc] initWithKey:
+        [NSString stringWithUTF8String:app_key.c_str()]];
+    NSMenuItem* winItem = [[NSMenuItem alloc] init];
+    [mainMenu addItem:winItem];
+    NSMenu* winMenu = [[NSMenu alloc] initWithTitle:@"Window"];
+    NSMenuItem* top = [[NSMenuItem alloc] initWithTitle:@"Always on Top"
+                                                 action:@selector(macapkToggleOnTop:)
+                                          keyEquivalent:@"t"];
+    [top setKeyEquivalentModifierMask:NSEventModifierFlagCommand | NSEventModifierFlagOption];
+    [top setTarget:g_window_menu_target];
+    [winMenu addItem:top];
+    [top release];
+    NSMenuItem* mute = [[NSMenuItem alloc] initWithTitle:@"Mute Audio"
+                                                  action:@selector(macapkToggleMute:)
+                                           keyEquivalent:@"u"];
+    [mute setKeyEquivalentModifierMask:NSEventModifierFlagCommand | NSEventModifierFlagOption];
+    [mute setTarget:g_window_menu_target];
+    [winMenu addItem:mute];
+    [mute release];
+    [winItem setSubmenu:winMenu];
+    [winMenu release];
+    [winItem release];
+    [g_window_menu_target applySavedMute];
+}
+
 static void install_menu_bar(NSString* appTitle) {
     NSMenu* mainMenu = [[NSMenu alloc] init];
 
@@ -10650,6 +10744,7 @@ static void install_menu_bar(NSString* appTitle) {
 
     // Language menu: per-app override of the macOS language (System Default).
     install_language_menu(mainMenu);
+    install_window_menu(mainMenu, appTitle);
 
     [g_app setMainMenu:mainMenu];
 

@@ -49,6 +49,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include "macapk/window_prefs.h"
 #include <cstdint>
 #include <cstdio>
 #include <cmath>
@@ -358,6 +359,14 @@ struct Stream {
 // Global engine state.
 // ---------------------------------------------------------------------------
 static std::mutex            g_mtx;            // guards g_streams + engine init
+static std::atomic<bool>     g_user_mute{false};   // Window > Mute Audio
+
+// Called by cocoa_bridge.mm (dlsym, no shared header): the persisted choice at
+// launch and each menu toggle.
+extern "C" void macapk_audio_set_user_mute(int muted) {
+    g_user_mute.store(muted != 0, std::memory_order_relaxed);
+    std::fprintf(stderr, "[audio] user mute %s\n", muted ? "ON" : "off");
+}
 static std::vector<Stream*>  g_streams;        // index+1 == handle
 static AVAudioEngine*        g_engine = nil;
 static bool                  g_engine_started = false;
@@ -569,6 +578,10 @@ static OSStatus render_stream(Stream* s, BOOL* isSilence,
         } else {
             for (uint32_t i = 0; i < got; ++i) s->scratch[i] *= gl;
         }
+        // Window > Mute Audio: silence after the app's own gain so the rings,
+        // positions and underrun counts keep advancing exactly as when unmuted.
+        macapk::wprefs::ApplyMute(s->scratch, got,
+                                  g_user_mute.load(std::memory_order_relaxed));
     }
     // AudioTrack.getPlaybackHeadPosition()/getTimestamp() clock (see the
     // Stream::played_frames / last_render_nanos comments). Only MODE_RING

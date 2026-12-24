@@ -2640,6 +2640,15 @@ int main(int argc, char** argv) {
                      existing);
     }
 
+    // The Window menu (cocoa_bridge.mm, window_prefs.h) keys per-app prefs on
+    // this, and the menu is built in CocoaInit, before the unpack knows the
+    // package. MACAPK_APP_CACHE_DIR is no key: a launcher run points it at a
+    // shared dir. Overwrite=0 so an explicit MACAPK_PACKAGE wins.
+    if (!cli.apk.empty()) {
+        const std::string manifest_pkg = BinaryManifestPackage(cli.apk);
+        if (!manifest_pkg.empty()) setenv("MACAPK_PACKAGE", manifest_pkg.c_str(), 0);
+    }
+
     // Tell the unpacker whether this process will BOOT the app afterwards:
     // a warm launch that finds a background DEX conversion still running
     // WAITS for it (converting per-class under the booting app's 1 GiB heap
