@@ -199,6 +199,27 @@ public final class TiltControl {
         }
     }
 
+    /** Push one timed pose sample (the Shake control's burst path): jump to the
+     *  pose at nowNanos, no slew, and record the rate actually travelled since
+     *  the previous step so the gyroscope reports the burst. Leaves the target
+     *  at the pose, as setPose does. A no-op while off. */
+    public static void pushSample(float rollDeg, float pitchDeg, long nowNanos) {
+        if (!sEnabled) return;
+        synchronized (TiltControl.class) {
+            float r = clamp(rollDeg), p = clamp(pitchDeg);
+            if (sLastNanos != 0L && nowNanos > sLastNanos) {
+                float dt = (nowNanos - sLastNanos) / 1e9f;
+                sRollRate = (r - sRoll) / dt;
+                sPitchRate = (p - sPitch) / dt;
+            } else {
+                sRollRate = 0f; sPitchRate = 0f;
+            }
+            sRoll = r; sPitch = p;
+            sTargetRoll = r; sTargetPitch = p;
+            sLastNanos = nowNanos;
+        }
+    }
+
     // ---- output ------------------------------------------------------------
 
     /** Advance the slew to nowNanos and copy out
