@@ -1,0 +1,80 @@
+[MacApkAppStub] starting jp.konami.masterduel (Master Duel 2.9.0) from /tmp/p2reg.5ZSpQl/apps/Master-Duel.app
+[MacApkAppStub] [runtime] cleared quarantine on the staged runtime tree
+[MacApkAppStub] runtime identity: CONVERTER_ID=59c50d681d7186e4 FRAMEWORK_ID=bb03aa9c3f4dfc20 JAVA_ID=f603d6c9bed9404e JARS_ID=b60f1fd213077d1c NATIVE_ID=09015a9d9c2bb281
+[MacApkAppStub] resolved runtime: /tmp/p2reg.5ZSpQl/home/Library/Application Support/Droidmac/runtime/Resources/macapk-runtime
+[MacApkAppStub] exec /tmp/p2reg.5ZSpQl/apps/Master-Duel.app/Contents/MacOS/.Master Duel --apk /tmp/p2reg.5ZSpQl/apps/Master-Duel.app/Contents/android/data/app/~~m4c4pk0Zx9AbC1dEfGhIjw==/jp.konami.masterduel-Qm4c4pk0Zx9AbC1dEfGh8Q==/base.apk --android-root /tmp/p2reg.5ZSpQl/apps/Master-Duel.app/Contents/android
+[boot-clock] +3633 ms main() entered (stub pre-exec + dyld before this) (native)
+[macapk] build identity: java=f603d6c9bed9404e native=09015a9d9c2bb281 (build-id.txt)
+[macapk] runtime v1.0.2404 -- binary /tmp/p2reg.5ZSpQl/apps/Master-Duel.app/Contents/MacOS/.Master Duel mtime 2026-12-24 18:37:35 java-id f603d6c9bed9404e native-id 09015a9d9c2bb281
+[macapk] pairip refs: pref=/private/tmp/p2reg.5ZSpQl/home/Library/Application Support/Droidmac/runtime/Resources/../lib/pairip-refs exists=0 | IMPORT_TABLE=UNSET INJECT_STRINGS=UNSET CODE_PATCH_DIR=UNSET
+[macapk] cache dir = /tmp/p2reg.5ZSpQl/apps/Master-Duel.app/Contents/android/.macapk/code (from env)
+[macapk] display density: 320 dpi (density 2) from screen (screen backing scale 2)
+[macapk] window-policy (early): class=C3-size-compat box=1728x981pt (3456x1962px) universal=0 sizecompat=1 resizeable=0 app-sees=land 1728x981dp sw981 xlarge+long maxAspect=0 minAspect=0 why=launcher=jp.konami.masterduel.plugins.YgomdMainActivity targetSdk=36 orientation=userLandscape resizeMode=0 category=0; game: exempt from universal resizability | budget 1728x981pt @2x, letterbox=1.333 unresizable=splitscreen universal=sdk36 ignoreOrientationRequest=auto position=0.5,0 sizeCompatUpscale=bywindowingmode relaunch=0, pref=default (file)
+[drawable] nextDrawable swizzle installed (bounded=0 timeout=33ms trace=0)
+2026-12-24 18:38:50.394 .Master Duel[83030:5272952] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to <tmp>
+[macapk] window: placeholder shown
+[boot-clock] +3985 ms placeholder window shown (T0) (native)
+[macapk] unpack worker: entered (pid 83030)
+[macapk] window: setup overlay shown (cold launch, unpack still running)
+[focus] placeholder shown +1.5s: active=0 keyWindow=none front=loginwindow (pid 164, self 83030)
+[macapk] optimizing app: waiting for the background DEX conversion (pid 56069) before boot -- converting per-class under a booting app risks the app JVM's smaller heap (measured: TikTok's 1.45 MB mega-class OOMs there)
+[macapk] window: pumping, unpack still running (5s)
+[macapk] adopted background DEX conversion -> /tmp/p2reg.5ZSpQl/apps/Master-Duel.app/Contents/android/.macapk/code/jp.konami.masterduel_2_9_0/classes.jar (waited for it to finish)
+[macapk] cache hit (split layout) for jp.konami.masterduel -> /tmp/p2reg.5ZSpQl/apps/Master-Duel.app/Contents/android/.macapk/code/jp.konami.masterduel_2_9_0
+[macapk] launcher icon is an anydpi XML (adaptive/vector), which Android prefers over every density raster; icon.png is left to the framework rasterizer (the raster is kept as a fallback)
+[cache-gc] dry-run: bundle jp.konami.masterduel: 0 stale code dir(s) (0 superseded, 0 foreign), 0.0 MB reclaimable (MACAPK_CACHE_GC=1 reclaims)
+[cache-compress] mode=jar: 0 file(s) already compressed (0.0 MB on disk for 0.0 MB), 1 to queue (30.8 MB); queued at background QoS
+[cache-maint] 5.76 ms on the launch path
+[macapk] unpack worker: returned (pid 83030)
+[boot-clock] +10385 ms unpack worker joined (cold: setup overlay was up) (native)
+[macapk] ANGLE backend auto-detect: app USES GLES 3.1 APIs -> VULKAN (MoltenVK)
+[macapk] ANGLE backend: VULKAN (MoltenVK)
+[drawable] acquire policy re-read after the backend decision: bounded=1
+[macapk] GLES1 auto-detect: app does NOT use ES1 fixed-function APIs -> requesting an ES2 context
+[macapk] app=jp.konami.masterduel jar=/tmp/p2reg.5ZSpQl/apps/Master-Duel.app/Contents/android/.macapk/code/jp.konami.masterduel_2_9_0/classes.jar
+[macapk] install dir: lib/arm64 already holds this APK's native libraries -- skipping unzip (MACAPK_FORCE_REEXTRACT=1 to force)
+[macapk] stage assets-extracted
+[macapk] android root = /tmp/p2reg.5ZSpQl/apps/Master-Duel.app/Contents/android (data/data/jp.konami.masterduel_2_9_0 populated)
+[boot-clock] +10589 ms android root ready (assets, native exec reconcile, DEX settled) (native)
+[macapk] window-policy (authoritative): class=C3-size-compat box=2560x1387pt (5120x2774px) universal=0 sizecompat=1 resizeable=0 app-sees=land 2560x1387dp sw1387 xlarge+long maxAspect=0 minAspect=0 why=launcher=jp.konami.masterduel.plugins.YgomdMainActivity targetSdk=36 orientation=userLandscape resizeMode=0 category=0; game: exempt from universal resizability | budget 2560x1387pt @2x, letterbox=1.333 unresizable=splitscreen universal=sdk36 ignoreOrientationRequest=auto position=0.5,0 sizeCompatUpscale=bywindowingmode relaunch=0, pref=default (file)
+[macapk] window: reshaping placeholder 1728x981 -> 2560x1387 (authoritative orientation)
+[boot-clock] +10591 ms JVM create begins (native)
+[macapk] reserved guest arena band [0x300000000,0x400000000) 4.00 GiB pre-JVM so the Java heap cannot overlap the libunity arena
+[jitwx] guard installed on /private/tmp/p2reg.5ZSpQl/home/Library/Application Support/Droidmac/runtime/Resources/jre/lib/server/libjvm.dylib
+[jitwx] stats: dyld calls=96 wx switches=79943 write re-asserts=86
+[jvm] 21.0.13.1 (spec 21) home=/private/tmp/p2reg.5ZSpQl/home/Library/Application Support/Droidmac/runtime/Resources/jre gc=Serial jni-critical-release=COLLECT-AT-RELEASE (GCLocker, JDK<=24): guest stores after ReleasePrimitiveArrayCritical can be lost
+[boot-clock] +12022 ms JVM created (native)
+[I] NativeSqlite: registered 26 methods, libsqlite3 3.43.2
+[I] NativeAudio: registered 43 methods
+[I] AudioInputBridge: registered 10 methods
+[I] NativeMedia: registered 17 methods
+[I] NativeMedia: registered 11 video methods (VideoToolbox)
+[I] NativeMedia: registered 5 VP8 methods (libvpx)
+[I] NativeMedia: registered 5 VP9 methods (libvpx)
+[I] CameraBridge: registered 30 methods
+[I] webview: WKWebView bridge registered
+[boot-clock] +12054 ms JNI natives registered (native)
+[svc-brk] SIGTRAP emulator installed (tag=0x4d41 insn=0xd429a820)
+[x18] variant=legacy have_api=0 survives=1 pid=83030
+[macapk] procfs: reaped 10 stale /proc synth entries
+[macapk-shim] AssetManager bridge initialized
+[nativeactivity] natives registered (NativeActivity=1 InputQueue=1)
+[nmb] NativeMethodBind ABI re-marshal installed (name-based guest natives now covered)
+[macapk-shim] apkt dir set to '/tmp/p2reg.5ZSpQl/apps/Master-Duel.app/Contents/android/.macapk/code/jp.konami.masterduel_2_9_0/_apkt'
+[macapk-shim] runtime APK path set to '/tmp/p2reg.5ZSpQl/apps/Master-Duel.app/Contents/android/data/app/~~m4c4pk0Zx9AbC1dEfGhIjw==/jp.konami.masterduel-Qm4c4pk0Zx9AbC1dEfGh8Q==/base.apk'
+[macapk-shim] android root set to '/tmp/p2reg.5ZSpQl/apps/Master-Duel.app/Contents/android'
+[macapk-shim] package set to 'jp.konami.masterduel'
+[macapk-shim] data subdir set to 'jp.konami.masterduel_2_9_0'
+[boot-clock] +12369 ms bionic shim loaded and configured (native)
+[I] Mac.apk.BootClock: [boot-clock] +12376 ms Boot.run entered (main)
+[I] Looper: MAIN.thread pinned to "main" (id=18)
+[I] Mac.apk.Boot: boot: apk=/tmp/p2reg.5ZSpQl/apps/Master-Duel.app/Contents/android/data/app/~~m4c4pk0Zx9AbC1dEfGhIjw==/jp.konami.masterduel-Qm4c4pk0Zx9AbC1dEfGh8Q==/base.apk
+[I] Mac.apk.Boot: boot: set=base.apk + 2 split(s): UnityDataAssetPack, config.arm64_v8a
+[I] Mac.apk.Boot: boot: jar=/tmp/p2reg.5ZSpQl/apps/Master-Duel.app/Contents/android/.macapk/code/jp.konami.masterduel_2_9_0/classes.jar
+[I] Mac.apk.Boot: boot: dir=/tmp/p2reg.5ZSpQl/apps/Master-Duel.app/Contents/android/.macapk/code/jp.konami.masterduel_2_9_0
+[I] Mac.apk.Boot: boot: manifest=/tmp/p2reg.5ZSpQl/apps/Master-Duel.app/Contents/android/.macapk/code/jp.konami.masterduel_2_9_0/AndroidManifest.xml
+[I] Mac.apk.Resources: framework resource table indexed: 14777 ids from /private/tmp/p2reg.5ZSpQl/home/Library/Application Support/Droidmac/runtime/Resources/tools/framework-res.apk
+[I] Mac.apk.PresentedSdk: per-app presentation: targetSdk=36 -> presenting 36 (clamp [29,36])
+[I] Mac.apk.PresentedSdk: presenting API 36 (Android 16), explicit=true, source=MACAPK_SDK_FROM_TARGET(targetSdk=36) [default=29 clamp=29..36]
+[I] Mac.apk.Manifest: parsed BINARY AndroidManifest.xml from apk (27392 bytes)
+[I] Mac.apk.Manifest: package=jp.konami.masterduel version=2.9.0 application= appComponentFactory=androidx.core.app.CoreComponentFactory launchable=jp.konami.masterduel.plugins.YgomdMainActivity minSdk=32 targetSdk=36 versionCode=94 meta-data entries=25 providers=2 services=12 uses-permission=17 permission=2 permission-group=0 uses-feature=8 activities=10 receivers=5 queries-package=2
