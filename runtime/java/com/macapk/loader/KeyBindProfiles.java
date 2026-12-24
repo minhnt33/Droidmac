@@ -258,14 +258,23 @@ public final class KeyBindProfiles {
             // Write beside the target and rename over it: the native side polls the
             // profile every 0.4 s and must never read a half-written file.
             File dest = profileFile(p.name);
-            File tmp = new File(dir, dest.getName() + ".tmp");
-            try (FileOutputStream fos = new FileOutputStream(tmp)) {
-                fos.write(out);
-                fos.getFD().sync();
+            java.nio.file.Path tmp = java.nio.file.Files.createTempFile(dir.toPath(), "save-", ".tmp");
+            try {
+                try (FileOutputStream fos = new FileOutputStream(tmp.toFile())) {
+                    fos.write(out);
+                    fos.getFD().sync();
+                }
+                try {
+                    java.nio.file.Files.move(tmp, dest.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+                    java.nio.file.Files.move(tmp, dest.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+            } finally {
+                java.nio.file.Files.deleteIfExists(tmp);
             }
-            java.nio.file.Files.move(tmp.toPath(), dest.toPath(),
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                java.nio.file.StandardCopyOption.ATOMIC_MOVE);
         } catch (Throwable t) {
             NativeLog.w("Mac.apk.KeyBind", "save(" + p.name + ") failed: " + t);
             return false;

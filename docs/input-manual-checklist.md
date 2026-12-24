@@ -100,7 +100,9 @@ are not yet read by Java, so changing them has no visible effect in game yet.
 |---|---|---|---|---|---|
 | U-1 | Open the controls menu. | "Aim (Mouse Look)" (tag 0x741B) and "Mouse as Finger" (tag 0x741A) are present with the tooltips from the code; check marks match state. | NEEDS YOU | | |
 | U-2 | Toggle each item on, off, on. | Check mark follows; Aim off also releases capture. | NEEDS YOU | | |
-| MU-1 | Macro UI (P3-MACRO-UI, when landed): record a macro, set loop N, play. | Plays the recorded gestures N times and ends with nothing held. | NEEDS YOU | | |
+| MU-1 | Macro UI (P3-MACRO-UI, landed). In the overlay editor: (a) press Record, perform a tap, a drag and a key press, then press Shift+F1 to finish; (b) set Loops to 3 and Speed to 2x, press Play; (c) set Loops to 0 (until stopped), press Play, then press Stop. | (a) Recording ends on Shift+F1 and the macro holds your gestures; replay never ends with Shift held. (b) Plays 3 times at double speed and ends with nothing held. (c) Repeats until Stop. | NEEDS YOU | | |
+| MU-2 | Stop mid-gesture: play a macro containing a long drag and a held key, press Stop while the finger is down and the key is held. Also try Play while a recording is active. | Every finger and key is lifted at once (nothing stays pressed in the app); Play is refused while recording. | NEEDS YOU | | |
+| MU-3 | Bound-key edge: bind a key to a macro and hold it down; then hold it again, press Cmd+Tab while holding, return to the app, and press the key once. | Holding the key does not restart the macro (no auto-repeat re-trigger); after the focus loss the single press fires the macro without needing a prior release. | NEEDS YOU | | |
 
 ### F. Live replay (REPLAY-ASSERT)
 

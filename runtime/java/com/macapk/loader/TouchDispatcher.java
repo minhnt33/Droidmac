@@ -1482,6 +1482,7 @@ public final class TouchDispatcher {
     /** Caller holds the TouchDispatcher class lock. */
     private static void releaseProfileControls(long now, java.util.List<VirtualTouchArbiter.Frame> out) {
         sShakeHeld.clear();
+        MacroPlayer.resetHeld();
         for (com.macapk.loader.controls.TapControls c : sTapControls) addFrame(out, c.releaseAll(now));
         for (com.macapk.loader.controls.JoystickControl c : sJoysticks) addFrame(out, c.releaseAll(now));
         for (com.macapk.loader.controls.SkillCastControl c : sSkillCasts) addFrame(out, c.releaseAll(now));

@@ -85,7 +85,7 @@ public final class MacroPlayer {
     private static volatile boolean sStop;
     private static volatile Thread sThread;
 
-    private static List<Event> sCapture;
+    static List<Event> sCapture;  // package-private: tests arm a capture without the recorder env switch
 
     static double clampSpeed(double s) {
         if (Double.isNaN(s) || s <= 0) return 1.0;
@@ -124,11 +124,29 @@ public final class MacroPlayer {
             got = sCapture;
             sCapture = null;
         }
-        if (got == null || got.isEmpty()) return null;
+        if (got == null) return null;
+        trimStopKeys(got);
+        if (got.isEmpty()) return null;
         return new Macro(name, rebase(got), 1, 1.0, NO_KEY);
     }
 
-    private static void capture(long ms, String body) {
+    private static final int KEYCODE_SHIFT_LEFT = 59, KEYCODE_SHIFT_RIGHT = 60, KEYCODE_F1 = 131;
+
+    /** The Shift+F1 that ends a recording reaches the recorder as a Shift DOWN (flagsChanged)
+     *  whose UP lands after capture stopped, and possibly the F1 itself. Drop those trailing
+     *  stop-key events so a replay never ends with Shift held. */
+    private static void trimStopKeys(List<Event> evs) {
+        while (!evs.isEmpty()) {
+            final String[] p = evs.get(evs.size() - 1).line.split("\\s+");
+            if (p.length < 3 || !p[0].equals("keyev")) return;
+            final int code;
+            try { code = Integer.parseInt(p[2]); } catch (NumberFormatException e) { return; }
+            if (code != KEYCODE_SHIFT_LEFT && code != KEYCODE_SHIFT_RIGHT && code != KEYCODE_F1) return;
+            evs.remove(evs.size() - 1);
+        }
+    }
+
+    static void capture(long ms, String body) {
         if (sPlaying.get() || !isHostInputLine(body)) return;
         synchronized (MacroPlayer.class) {
             if (sCapture != null) sCapture.add(new Event(ms, body));
@@ -153,7 +171,10 @@ public final class MacroPlayer {
      *  after the last event, a stop() or a sink failure, once the playing flag is cleared. */
     static boolean play(Macro m, Sink sink, Clock clock, Runnable onDone) {
         if (m == null || m.events.isEmpty() || sink == null || clock == null) return false;
-        if (!sPlaying.compareAndSet(false, true)) return false;
+        synchronized (MacroPlayer.class) {
+            if (sCapture != null) return false;
+            if (!sPlaying.compareAndSet(false, true)) return false;
+        }
         sStop = false;
         final Thread th = new Thread(() -> run(m, sink, clock, onDone), "macapk-macro");
         th.setDaemon(true);
@@ -189,10 +210,16 @@ public final class MacroPlayer {
     private static final class OpenPointers {
         private String ptr;   // last `ptr` line while a single pointer is down
         private String mptr;  // last `mptr` line while a multi-pointer gesture is down
+        private final java.util.Map<String, String> keys = new java.util.LinkedHashMap<>(); // keyCode -> UP line
 
         void saw(String line) {
             final String[] p = line.split("\\s+");
             if (p.length < 2) return;
+            if (p[0].equals("keyev")) {
+                if (p.length >= 5 && p[1].equals("0")) keys.put(p[2], "keyev 1 " + p[2] + " " + p[3] + " " + p[4]);
+                else if (p.length >= 3 && p[1].equals("1")) keys.remove(p[2]);
+                return;
+            }
             final boolean lifted = p[1].equals("1") || p[1].equals("3");
             if (p[0].equals("ptr")) ptr = lifted ? null : line;
             else if (p[0].equals("mptr")) mptr = lifted ? null : line;
@@ -201,6 +228,7 @@ public final class MacroPlayer {
         /** Lines that end every open gesture: `ptr` UP at the last position, `mptr` CANCEL. */
         List<String> liftLines() {
             final List<String> out = new ArrayList<>(2);
+            out.addAll(keys.values());
             if (ptr != null) {
                 final String[] p = ptr.split("\\s+");
                 if (p.length >= 4) out.add("ptr 1 " + p[2] + " " + p[3]);
@@ -282,6 +310,13 @@ public final class MacroPlayer {
     /** Replace the bound-macro set (called whenever the active profile's controls load). */
     static void setBound(List<Macro> macros) {
         sBound = macros == null ? Collections.<Macro>emptyList() : new ArrayList<>(macros);
+        resetHeld();
+    }
+
+    /** Forget which bound keys are down: after focus loss the key-up never arrives, and a
+     *  stale entry would hide the next press edge. */
+    static void resetHeld() {
+        synchronized (sHeld) { sHeld.clear(); }
     }
 
     private static final java.util.Set<Integer> sHeld = new java.util.HashSet<>();
