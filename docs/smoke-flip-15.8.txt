@@ -1,0 +1,59 @@
+== Droidmac variant-flip smoke (P2-SMOKE-FLIP) ==
+date:        2026-12-24T11:05:35Z
+sw_vers:     ProductName:  macOS;ProductVersion:  15.8;BuildVersion:  24H23;
+checkout:    acfff82 (launcher compiled from this tree)
+bundle id:   CONVERTER_ID=59c50d681d7186e4 FRAMEWORK_ID=bb03aa9c3f4dfc20 JAVA_ID=f603d6c9bed9404e JARS_ID=b60f1fd213077d1c NATIVE_ID=09015a9d9c2bb281 
+temp root:   /tmp/smoke-flip.txRAS6  (HOME override; live tree untouched: /Users/minhnt/Library/Application Support/Droidmac)
+
+-- build: copy bundle, compile installhelper + app stub from HEAD
+build: sidecar logic (staged-variant.json) present in rebuilt helper
+
+-- install two apps (isolated HOME + wrapper dir)
+wrappers: Master-Duel.app SmashSuperMarket.app
+
+-- baseline: stage the original variant (override=auto)
+original staged variant: legacy   flip target: modern
+staged macapk-elfexec sha before flip: e7d6f174afae00090f9248cb8de1a79e6fc777ea
+
+-- flip: set-variant modern (isolated root)
+PASS: set-variant wrote 'modern' to the isolated support dir
+PASS: live runtime-variant untouched (ABSENT)
+
+-- launch #1: app A (Master-Duel.app)
+app A pid=17231 log=/tmp/smoke-flip.txRAS6/log-Master-Duel.out
+app A reached the runtime ([x18] line seen)
+app A log: '[runtime] staging:' lines = 1
+
+-- launch #2: app B (SmashSuperMarket.app)
+app B pid=39544 log=/tmp/smoke-flip.txRAS6/log-SmashSuperMarket.out
+app B reached the runtime ([x18] line seen)
+
+-- processes under the temp tree
+17231     1 /tmp/smoke-flip.txRAS6/apps/Master-Duel.app/Contents/MacOS/.Master Duel --apk /tmp/smoke-flip.txRAS6/apps/Master-Duel.app/Contents/android/data/app/~~m4c4pk0Zx9AbC1dEfGhIjw==/jp.konami.mas
+37515 17231 /bin/sh -c ( d='/tmp/smoke-flip.txRAS6/apps/Master-Duel.app/Contents/android/.macapk/code/jp.konami.masterduel_2_9_0'\012mkdir "$d/.macapk-compress.lock" 2>/dev/null || exit 0\012trap 'rmd
+39544     1 /tmp/smoke-flip.txRAS6/apps/SmashSuperMarket.app/Contents/MacOS/.SmashSuperMarket --apk /tmp/smoke-flip.txRAS6/apps/SmashSuperMarket.app/Contents/android/data/app/~~m4c4pk0Zx9AbC1dEfGhIjw=
+40388 39544 /bin/sh -c ( d='/tmp/smoke-flip.txRAS6/apps/SmashSuperMarket.app/Contents/android/.macapk/code/com.Jurrac.SmashSuperMarket_0_0_001'\012mkdir "$d/.macapk-compress.lock" 2>/dev/null || exit 
+41727 17231 /private/tmp/smoke-flip.txRAS6/home/Library/Application Support/Droidmac/runtime/bin/macapk-translator --in /tmp/smoke-flip.txRAS6/apps/Master-Duel.app/Contents/android/data/app/~~m4c4pk0Z
+41728 17231 /private/tmp/smoke-flip.txRAS6/home/Library/Application Support/Droidmac/runtime/bin/macapk-translator --in /tmp/smoke-flip.txRAS6/apps/Master-Duel.app/Contents/android/data/app/~~m4c4pk0Z
+41732 17231 /private/tmp/smoke-flip.txRAS6/home/Library/Application Support/Droidmac/runtime/bin/macapk-translator --in /tmp/smoke-flip.txRAS6/apps/Master-Duel.app/Contents/android/data/app/~~m4c4pk0Z
+41733 17231 /private/tmp/smoke-flip.txRAS6/home/Library/Application Support/Droidmac/runtime/bin/macapk-translator --in /tmp/smoke-flip.txRAS6/apps/Master-Duel.app/Contents/android/data/app/~~m4c4pk0Z
+92287     1 /private/tmp/smoke-flip.txRAS6/Droidmac.app/Contents/Resources/jre/bin/java -XX:+UseParallelGC -cp /private/tmp/smoke-flip.txRAS6/Droidmac.app/Contents/lib/android-framework.jar:/private/t
+
+== assertions ==
+PASS: (a) no seal error in logs; both wrappers' sealed files (_CodeSignature, symlinks, stub binary) byte-identical across the flip
+PASS: (b) staged bin/macapk-elfexec replaced on flip (legacy -> modern): e7d6f174afae -> 5d96d31790f7
+PASS: (c) no '[runtime] staging:' line on the second launch (first launch had 1)
+PASS: (c') first launch after the flip restaged exactly as expected (1 line(s))
+PASS: (d) app A (pid 17231) still running after app B launched
+PASS: (e) '[x18] variant=' exactly once per runtime/elfexec pid: pid17231=1 pid39544=1
+x18 lines seen:
+[x18] variant=canonical have_api=0 survives=0 pid=17231
+[x18] variant=canonical have_api=0 survives=0 pid=39544
+PASS: (guard) live support dir variant file and staged elfexec unchanged
+
+-- restore: flip back to legacy in the isolated root, stop only our processes
+set-variant legacy ok
+(temp tree and our processes removed by the exit trap)
+
+== summary: pass=9 fail=0 ==
+exit code: 0
