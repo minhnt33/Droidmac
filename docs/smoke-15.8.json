@@ -1,0 +1,131 @@
+{
+  "generated": "2026-12-24T15:53:36Z",
+  "macos": "15.8",
+  "window_s": 60,
+  "pass": false,
+  "runs": [
+    {
+      "tree": "default",
+      "variant": "legacy",
+      "apk": "animal-drop-sh",
+      "status": "FAIL",
+      "boot_ms": 0,
+      "peak_rss_kb": 1299376,
+      "detail": "first_frame=0 png_nonblank=0 x18=0(legacy) hs_err=0 died_in_window=0 paths_root=0 pids=21423 "
+    },
+    {
+      "tree": "default",
+      "variant": "legacy",
+      "apk": "anuto-td",
+      "status": "PASS",
+      "boot_ms": 37390,
+      "peak_rss_kb": 727136,
+      "detail": "first_frame=1 png_nonblank=1 x18=1(legacy) hs_err=0 died_in_window=0 paths_root=1 pids=54480 "
+    },
+    {
+      "tree": "default",
+      "variant": "legacy",
+      "apk": "sgt-puzzles",
+      "status": "PASS",
+      "boot_ms": 5811,
+      "peak_rss_kb": 1645696,
+      "detail": "first_frame=1 png_nonblank=1 x18=1(legacy) hs_err=0 died_in_window=0 paths_root=1 pids=92731 "
+    },
+    {
+      "tree": "default",
+      "variant": "legacy",
+      "apk": "anarch-re-arm32",
+      "status": "FAIL",
+      "boot_ms": 11142,
+      "peak_rss_kb": 986944,
+      "detail": "first_frame=1 png_nonblank=0 x18=1(legacy) hs_err=0 died_in_window=0 paths_root=1 pids=36171 "
+    },
+    {
+      "tree": "other",
+      "variant": "modern",
+      "apk": "animal-drop-sh",
+      "status": "PASS",
+      "boot_ms": 0,
+      "peak_rss_kb": 2102816,
+      "detail": "modern on macOS 15.8: refusal_text=1 hs_err=0 first_frame=0 still_running=1"
+    },
+    {
+      "tree": "other",
+      "variant": "modern",
+      "apk": "anuto-td",
+      "status": "PASS",
+      "boot_ms": 0,
+      "peak_rss_kb": 782880,
+      "detail": "modern on macOS 15.8: refusal_text=1 hs_err=0 first_frame=1 still_running=1"
+    },
+    {
+      "tree": "other",
+      "variant": "modern",
+      "apk": "sgt-puzzles",
+      "status": "FAIL",
+      "boot_ms": 0,
+      "peak_rss_kb": 875184,
+      "detail": "modern on macOS 15.8: refusal_text=0 hs_err=0 first_frame=0 still_running=1"
+    },
+    {
+      "tree": "other",
+      "variant": "modern",
+      "apk": "anarch-re-arm32",
+      "status": "PASS",
+      "boot_ms": 0,
+      "peak_rss_kb": 899696,
+      "detail": "modern on macOS 15.8: refusal_text=1 hs_err=0 first_frame=1 still_running=1"
+    },
+    {
+      "tree": "flip",
+      "variant": "flip",
+      "apk": "animal-drop-sh+anuto-td",
+      "status": "PASS",
+      "boot_ms": 0,
+      "peak_rss_kb": 0,
+      "detail": "smoke_variant_flip rc=0 A=~/Projects/animal-drop/SH-0.1.2.apk B=~/Library/Caches/Droidmac-smoke/anuto-0.13.apk"
+    },
+    {
+      "tree": "live",
+      "variant": "live-dir-untouched",
+      "apk": "-",
+      "status": "PASS",
+      "boot_ms": 0,
+      "peak_rss_kb": 0,
+      "detail": "live Application Support/Droidmac fingerprint unchanged"
+    }
+  ],
+  "reruns": [
+    {
+      "tree": "other",
+      "variant": "modern",
+      "apk": "sgt-puzzles",
+      "status": "PASS",
+      "boot_ms": 0,
+      "peak_rss_kb": 980816,
+      "detail": "modern on macOS 15.8: refusal_text=1 hs_err=0 first_frame=0 still_running=1",
+      "note": "modern sgt-puzzles rerun: the full run missed the refusal inside 60 s at load avg ~130"
+    },
+    {
+      "tree": "default",
+      "variant": "legacy",
+      "apk": "anarch-re-arm32",
+      "status": "FAIL",
+      "boot_ms": 27551,
+      "peak_rss_kb": 801152,
+      "detail": "first_frame=1 png_nonblank=0 x18=1(legacy) hs_err=0 died_in_window=0 paths_root=1 pids=39591 ",
+      "note": "legacy anarch-re-arm32 rerun: SDL_main now resolves; fails later on an ARM32 null-vptr call after slCreateEngine"
+    },
+    {
+      "tree": "default",
+      "variant": "legacy",
+      "apk": "animal-drop-sh",
+      "status": "FAIL",
+      "boot_ms": 36965,
+      "peak_rss_kb": 1971776,
+      "detail": "first_frame=1 png_nonblank=0 x18=1(legacy) hs_err=0 died_in_window=0 paths_root=1 pids=15098 ",
+      "note": "legacy animal-drop-sh rerun, --window 150: first frame at 37 s, capture blank, load avg ~134"
+    }
+  ],
+  "host_note": "Host load average 90-135 during these runs (13 sessions on the machine)."
+}
