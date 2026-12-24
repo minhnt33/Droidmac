@@ -91,7 +91,7 @@ namespace {
 // apk_native_exec.cpp's kSidecarDir.
 constexpr const char* kSidecarDir = ".macapk-elfexec";
 // Written by apk_native_exec.cpp as the env-independent fallback for locating
-// libmacapk-bionic-shim.dylib (see find_shim()).
+// libmacapk-bionic-shim.dylib (see shim_dirs()).
 constexpr const char* kShimDirFile = ".shimdir";
 // Our own diagnostics land here, NOT on the inherited stderr. See divert_stderr().
 constexpr const char* kLogFile = "elfexec.log";
@@ -392,7 +392,7 @@ void load_deps(const std::string& elf_path, const std::string& elf_dir,
 //   2. <sidecar>/.shimdir -- a one-line file written next to the guest ELF, so
 //      the helper still works if an app clears its child's environment.
 //   3. MACAPK_SHIM_DIR, for a hand-run helper.
-void* find_shim(const std::string& sidecar_dir) {
+std::vector<std::string> shim_dirs(const std::string& sidecar_dir) {
     std::vector<std::string> cands;
     if (const char* e = ::getenv("MACAPK_ELFEXEC_SHIM_DIR")) cands.emplace_back(e);
     std::vector<uint8_t> f = read_file(sidecar_dir + "/" + kShimDirFile);
@@ -402,7 +402,10 @@ void* find_shim(const std::string& sidecar_dir) {
         if (!s.empty()) cands.push_back(s);
     }
     if (const char* e = ::getenv("MACAPK_SHIM_DIR")) cands.emplace_back(e);
+    return cands;
+}
 
+void* find_shim(const std::vector<std::string>& cands) {
     std::string last_err;
     for (const std::string& d : cands) {
         std::string p = d + "/libmacapk-bionic-shim.dylib";
@@ -421,6 +424,14 @@ void* find_shim(const std::string& sidecar_dir) {
         (last_err.empty() ? std::string(" (no candidate directory: set "
                                         "MACAPK_ELFEXEC_SHIM_DIR)")
                           : " -- " + last_err));
+}
+
+void probe_x18(void* shim) {
+    // The shim logs and caches the verdict for this pid. Only load_abs
+    // enforces it, since the watcher never runs guest code.
+    auto probe = reinterpret_cast<int(*)()>(::dlsym(shim, "__macapk_x18_eager_probe"));
+    if (!probe) die("shim is missing __macapk_x18_eager_probe");
+    probe();
 }
 
 }  // namespace
@@ -444,13 +455,14 @@ int main(int argc, char** argv, char** envp) {
         // is never a sidecar ELF): `--macapk-forkwatch <app pid>` with the
         // registration pipe as fd 3. Fork the watcher (so it is a grandchild of
         // the app, never a child the app could waitpid) and exit 0 -- the status
-        // the shim reads as "running". A fresh, libSystem-only image: a fork of
-        // the app would pin its rewritten pages for the app's whole life
-        // (forkwatch_watcher.h).
+        // the shim reads as "running". Forking the app itself would pin
+        // its rewritten pages for the app's whole life (forkwatch_watcher.h).
         if (argc == 3 && std::strcmp(argv[1], "--macapk-forkwatch") == 0) {
             char* end = nullptr;
             const long app = std::strtol(argv[2], &end, 10);
             if (!end || *end || app <= 1) ::_exit(2);
+            // spawn_helper passes an empty environment and runs us next to the shim.
+            probe_x18(find_shim({dir}));
             const pid_t w = ::fork();
             if (w == 0) macapk_forkwatch::watcher_main(3, (pid_t) app);
             ::_exit(w > 0 ? 0 : 1);
@@ -471,7 +483,8 @@ int main(int argc, char** argv, char** envp) {
     // From here until just before the guest runs, fd 2 is the log file.
     const int saved_err = divert_stderr(sidecar);
 
-    void* shim = find_shim(sidecar);
+    void* shim = find_shim(shim_dirs(sidecar));
+    probe_x18(shim);
     auto load_abs = reinterpret_cast<load_abs_fn>(
         ::dlsym(shim, "__macapk_arm64_native_load_abs"));
     auto enter = reinterpret_cast<enter_fn>(

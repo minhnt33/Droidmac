@@ -3718,6 +3718,15 @@ int main(int argc, char** argv) {
                         dlsym(h, "__macapk_logcap_start"))) {
                     logcap();
                 }
+                // Pure-Java apps never reach the native loader. Record the
+                // same per-pid verdict here and leave enforcement to the loader.
+                if (auto probe = reinterpret_cast<int(*)()>(
+                        dlsym(h, "__macapk_x18_eager_probe"))) {
+                    probe();
+                } else {
+                    std::fprintf(stderr, "[macapk] %s is missing __macapk_x18_eager_probe\n",
+                                 shim_path.c_str());
+                }
                 // Reap the synthesised /proc files ($TMPDIR/macapk_<pid>_*) that
                 // earlier runs left behind. Nothing can remove them at exit (window
                 // close is _exit, harnesses SIGKILL, and -Xrs leaves SIGTERM with no
