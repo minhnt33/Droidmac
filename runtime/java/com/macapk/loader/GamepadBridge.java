@@ -104,11 +104,11 @@ public final class GamepadBridge {
     public static void setMapping(GamepadMapping m) {
         sMapping = m;
         if (m == null) {
-            VirtualTouchArbiter.setInputListener(null);
+            VirtualTouchArbiter.setPadListener(null);
             return;
         }
         final PadVerbSink nativeSink = new PadVerbSink();
-        VirtualTouchArbiter.setInputListener(new VirtualTouchArbiter.InputListener() {
+        VirtualTouchArbiter.setPadListener(new VirtualTouchArbiter.InputListener() {
             @Override public void onMouseRel(float dx, float dy) { }
             @Override public void onPad(java.util.Map<String, Float> state) {
                 m.onPad(state, android.os.SystemClock.uptimeMillis(), nativeSink);

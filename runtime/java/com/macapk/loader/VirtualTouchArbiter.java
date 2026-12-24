@@ -291,6 +291,12 @@ public final class VirtualTouchArbiter {
 
     public static void setInputListener(InputListener l) { inputListener = l; }
 
+    // The gamepad mapping gets its own slot so it never displaces pointer
+    // capture's relative-mouse listener (or the reverse). injectPad prefers it.
+    private static volatile InputListener padListener;
+
+    public static void setPadListener(InputListener l) { padListener = l; }
+
     /** Parse `mouserel dx dy` tokens (verb first); null when malformed or non-finite. */
     public static float[] parseMouseRel(String[] p) {
         if (p == null || p.length < 3 || !"mouserel".equals(p[0])) return null;
@@ -331,7 +337,7 @@ public final class VirtualTouchArbiter {
     }
 
     public static boolean injectPad(java.util.Map<String, Float> state) {
-        InputListener l = inputListener;
+        InputListener l = padListener != null ? padListener : inputListener;
         if (l == null) return false;
         l.onPad(state);
         return true;
