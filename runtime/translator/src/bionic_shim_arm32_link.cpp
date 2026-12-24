@@ -979,4 +979,13 @@ uint32_t __macapk_arm32_dlsym_image(const char* lib, const char* name) {
     return 0;
 }
 
+// 1 when an ARM32 image registered under this DT_SONAME or basename (the guest
+// dlopen shim resolves an app library's path to its translated image with it).
+__attribute__((visibility("default")))
+int __macapk_arm32_image_loaded(const char* lib) {
+    if (!lib || !*lib) return 0;
+    std::lock_guard<std::mutex> lk(g_mtx);
+    return find_image(lib) != nullptr ? 1 : 0;
+}
+
 }  // extern "C"

@@ -65783,11 +65783,55 @@ void AAssetDir_close(AAssetDir* d) { delete d; }
 // __macapk_dlsym_tramp_dispatch, which marshals everything through GUEST memory
 // (the lifted register file is i32, so no host pointer may escape into it).
 // Guest AAsset object (12 bytes, guest_alloc'd): +0 data_gptr  +4 length  +8 pos.
+extern "C" int __macapk_arm32_image_loaded(const char* lib);
+extern "C" uint32_t __macapk_arm32_dlsym_image(const char* lib, const char* name);
+namespace {
+// dlopen of an app's own ARM32 library (SDL3's nativeRunMain opens the absolute
+// <apk lib dir>/libmain.so, then dlsym("SDL_main")): the file at that path is the
+// Android ELF host dlopen cannot load; the loadable image is the translated one the
+// module constructor already registered with the ARM32 linker. A guest handle names
+// that registered image; dlsym answers with the guest vaddr the indirect-call LUT runs.
+constexpr uint32_t kDlImageHandleBase = 0x3EF80000u;
+std::mutex g_dlimage_mu;
+std::vector<std::string> g_dlimage_names;
+// The registered-image key for a guest dlopen path ("/abs/lib/arm/libX.so" or "libX.so"), or empty.
+std::string macapk_arm32_dlopen_image_name(const char* p) {
+    if (!p) return std::string();
+    std::string s(p);
+    const size_t slash = s.rfind('/');
+    std::string base = slash == std::string::npos ? s : s.substr(slash + 1);
+    if (base.size() < 4 || base.compare(base.size() - 3, 3, ".so") != 0) return std::string();
+    return __macapk_arm32_image_loaded(base.c_str()) ? base : std::string();
+}
+uint32_t macapk_dlimage_handle(const std::string& name) {
+    std::lock_guard<std::mutex> g(g_dlimage_mu);
+    for (size_t i = 0; i < g_dlimage_names.size(); ++i)
+        if (g_dlimage_names[i] == name) return kDlImageHandleBase + 4u * static_cast<uint32_t>(i);
+    g_dlimage_names.push_back(name);
+    return kDlImageHandleBase + 4u * static_cast<uint32_t>(g_dlimage_names.size() - 1);
+}
+bool macapk_dlimage_name(uint32_t h, std::string* out) {
+    if (h < kDlImageHandleBase || ((h - kDlImageHandleBase) & 3u)) return false;
+    std::lock_guard<std::mutex> g(g_dlimage_mu);
+    const size_t i = (h - kDlImageHandleBase) / 4u;
+    if (i >= g_dlimage_names.size()) return false;
+    *out = g_dlimage_names[i];
+    return true;
+}
+}  // namespace
 extern "C" uint32_t __macapk_shim_dlopen(uint32_t path_g, uint32_t flag,
                                          uint32_t, uint32_t) {
     const char* p = path_g ? gptr(path_g) : nullptr;
     if (p && std::strstr(p, "libandroid.so"))
         return kDlAndroidHandle;   // opaque handle; dlsym keys off the symbol name
+    {
+        const std::string img = macapk_arm32_dlopen_image_name(p);
+        if (!img.empty()) {
+            std::fprintf(stderr, "[macapk-shim] arm32 dlopen redirect: %s -> registered image %s\n",
+                         p, img.c_str());
+            return macapk_dlimage_handle(img);
+        }
+    }
     // Preserve the prior (libSystem) behavior for every other request so no
     // existing lifted app regresses: an Android .so still fails (NULL) and a real
     // path returns the same (truncated) handle it did before this shim existed.
@@ -65802,6 +65846,7 @@ extern "C" uint32_t __macapk_shim_dlopen(uint32_t path_g, uint32_t flag,
 }
 extern "C" int __macapk_shim_dlclose(uint32_t handle, uint32_t, uint32_t, uint32_t) {
     if (handle == kDlAndroidHandle) return 0;
+    { std::string img; if (macapk_dlimage_name(handle, &img)) return 0; }
     return ::dlclose(reinterpret_cast<void*>(static_cast<uintptr_t>(handle)));
 }
 extern "C" uint32_t __macapk_shim_dlsym(uint32_t handle, uint32_t name_g,
@@ -65824,6 +65869,11 @@ extern "C" uint32_t __macapk_shim_dlsym(uint32_t handle, uint32_t name_g,
     // and Unity/il2cpp reported "hardware does not support this
     // application". See docs/arm32-getauxval-cpufeatures_2026-07-28.md.
     if (!std::strcmp(n, "getauxval")) return kDlsymTrampBase + 4*DLF_getauxval;
+    {
+        std::string img;
+        if (macapk_dlimage_name(handle, &img))
+            return __macapk_arm32_dlsym_image(img.c_str(), n);
+    }
     if (handle == kDlAndroidHandle) {
         if (!std::strcmp(n, "AAssetManager_fromJava")) return kDlsymTrampBase + 4*DLF_AAMgr_fromJava;
         if (!std::strcmp(n, "AAssetManager_open"))     return kDlsymTrampBase + 4*DLF_AAMgr_open;
