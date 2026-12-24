@@ -240,7 +240,12 @@ public enum Paths {
                                 appropriateFor: nil, create: true))
             ?? URL(fileURLWithPath: NSHomeDirectory())
                 .appendingPathComponent("Library/Application Support")
-        return base.appendingPathComponent("Droidmac", isDirectory: true)
+        let directory = base.appendingPathComponent("Droidmac", isDirectory: true)
+#if DEBUG
+        FileHandle.standardError.write(
+            Data("[paths] component=launcher root=\(directory.standardizedFileURL.path)\n".utf8))
+#endif
+        return directory
     }()
 
     /// The registry. Same path the launcher has always used, so an existing

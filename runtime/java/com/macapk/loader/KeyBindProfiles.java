@@ -36,6 +36,8 @@ public final class KeyBindProfiles {
 
     private KeyBindProfiles() { }
 
+    private static boolean pathsLogged;
+
     /** One key mapped to one point, with a human label for the editor UI. */
     public static final class Binding {
         public final int    keyCode;   // Android KEYCODE_* (KeyEvent constants)
@@ -78,9 +80,14 @@ public final class KeyBindProfiles {
     // ~/Library/Application Support/Droidmac/installed_apps.json -- one location
     // for user-level Mac.apk state rather than inventing a second.
 
-    private static File profilesDir() {
+    private static synchronized File profilesDir() {
         String home = System.getProperty("user.home");
-        return new File(home + "/Library/Application Support/Droidmac/keybinds");
+        File directory = new File(home + "/Library/Application Support/Droidmac/keybinds");
+        if (!pathsLogged && "1".equals(System.getenv("MACAPK_PATHS_DEBUG"))) {
+            System.err.println("[paths] component=java root=" + directory.getAbsolutePath());
+            pathsLogged = true;
+        }
+        return directory;
     }
 
     private static File profileFile(String name) {
