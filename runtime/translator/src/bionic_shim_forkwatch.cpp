@@ -89,6 +89,7 @@
 #include <unistd.h>
 
 #include "forkwatch_watcher.h"
+#include "x18_fork.h"
 
 using namespace macapk_forkwatch;
 
@@ -259,14 +260,39 @@ void __macapk_forkwatch_register(pid_t child) {
 extern "C" __attribute__((visibility("default")))
 int __macapk_forkwatch_state(void) { return g_state.load(); }
 
+// Fork gives the child a private copy. The tripwire must see the flag even
+// if stderr is closed. Nested guest forks each report their own pid.
+static_assert(std::atomic<bool>::is_always_lock_free);
+std::atomic<bool> macapk_x18_guest_fork_child_unprotected{false};
+
+void macapk_x18_mark_fork_child(const char* prefix) {
+    macapk_x18_guest_fork_child_unprotected.store(true, std::memory_order_relaxed);
+    const int saved = errno;
+    char line[128], *p = line;
+    put(p, prefix);
+    put_num(p, ::getpid());
+    *p++ = '\n';
+    // Best effort: retry interruptions and short writes, but a broken stderr
+    // must not change the guest's fork result or errno.
+    for (char* next = line; next < p; ) {
+        ssize_t n = ::write(2, next, p - next);
+        if (n > 0) next += n;
+        else if (n >= 0 || errno != EINTR) break;
+    }
+    errno = saved;
+}
+
 // Bionic fork(). The call itself is unchanged -- the guest used to bind straight
 // to libSystem fork(), and ::fork() is that call -- plus the registration that
 // lets the child die with the app (see the banner).
 extern "C" __attribute__((visibility("default")))
 pid_t __macapk_arm64_fork(void) {
     __macapk_forkwatch_before_fork();
+    const bool legacy = macapk_x18_legacy_variant();
     pid_t r = ::fork();
-    if (r > 0) {
+    if (r == 0 && legacy) {
+        macapk_x18_mark_fork_child("[x18] guest fork child: x18 unprotected (legacy variant) pid=");
+    } else if (r > 0) {
         const int saved = errno;
         __macapk_forkwatch_register(r);
         errno = saved;

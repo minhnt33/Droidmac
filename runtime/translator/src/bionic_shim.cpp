@@ -107,6 +107,7 @@
 #include <mach/mach_vm.h>
 #include <vector>
 #include <utility>
+#include "x18_fork.h"
 #include <mach-o/loader.h> // mach_header_64 / segment_command_64 -- host-exec-range guard for guest mprotect
 #include <zlib.h>          // libpng IDAT decompression
 #include <png.h>           // host libpng for cocos2d-x PNG decode override
@@ -49982,8 +49983,11 @@ extern "C" long __macapk_arm64_syscall_impl(long number, long a1, long a2,
                     }
                 }
                 __macapk_forkwatch_before_fork();   // the child must die with the app
+                const bool legacy = macapk_x18_legacy_variant();
                 pid_t r = ::fork();
                 if (r == 0) {
+                    if (legacy)
+                        macapk_x18_mark_fork_child("[x18] guest fork child: x18 unprotected (legacy variant) pid=");
                     // CHILD. Do the absolute minimum: after fork in a threaded
                     // process only async-signal-safe work is legal, and the
                     // caller execs almost immediately. No stdio here (its lock
@@ -50036,8 +50040,11 @@ extern "C" long __macapk_arm64_syscall_impl(long number, long a1, long a2,
                 if (::socketpair(AF_UNIX, SOCK_STREAM, 0, sv) != 0) {
                     errno = macapk_router_eagain(); return -1;   // EAGAIN
                 }
+                const bool legacy = macapk_x18_legacy_variant();
                 pid_t r = ::fork();
                 if (r == 0) {
+                    if (legacy)
+                        macapk_x18_mark_fork_child("[x18] guest fork child: x18 unprotected (legacy variant) pid=");
                     // CHILD: async-signal-safe only. Become the emulated tracer;
                     // the guest child code resumes at the post-clone PC (x0=0).
                     ::close(sv[0]);

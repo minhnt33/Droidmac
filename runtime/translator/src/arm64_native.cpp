@@ -71,6 +71,7 @@
 extern "C" const char* __macapk_get_apkt_dir();
 #include <mach/mach.h>               // mach_task_self (guest_safe_read)
 #include <mach/mach_vm.h>            // mach_vm_read_overwrite (guest_safe_read)
+#include "x18_fork.h"
 #include <mach-o/dyld.h>             // _dyld_image_count/_header/_name (VM census)
 #include <mach-o/loader.h>           // mach_header_64 / segment_command_64 (VM census)
 #include <sys/types.h>               // major()/minor() for the maps dev field
@@ -304,24 +305,6 @@ static void macapk_x18_install_guest_tls() {
     macapk_x18_probe_set(reinterpret_cast<uint64_t>(s_tls));     // set x18 LAST
 }
 
-// Only the main executable's SDK identifies the expected mechanism for logs.
-// Return zero if the stamp is unavailable. It never decides capability.
-static uint32_t macapk_x18_main_sdk() {
-    const auto* mh = reinterpret_cast<const mach_header_64*>(_dyld_get_image_header(0));
-    if (!mh || mh->magic != MH_MAGIC_64 || mh->filetype != MH_EXECUTE) return 0;
-    const auto* p = reinterpret_cast<const uint8_t*>(mh + 1);
-    size_t remaining = mh->sizeofcmds;
-    for (uint32_t i = 0; i < mh->ncmds && remaining >= sizeof(load_command); ++i) {
-        const auto* lc = reinterpret_cast<const load_command*>(p);
-        if (lc->cmdsize < sizeof(load_command) || lc->cmdsize > remaining) break;
-        if (lc->cmd == LC_BUILD_VERSION && lc->cmdsize >= sizeof(build_version_command))
-            return reinterpret_cast<const build_version_command*>(p)->sdk;
-        remaining -= lc->cmdsize;
-        p += lc->cmdsize;
-    }
-    return 0;
-}
-
 static bool macapk_x18_capability_ok() {
     // Cache the signed pid (+pass, -fail) so a fork cannot inherit a pass.
     static std::atomic<pid_t> memo{0};
@@ -364,7 +347,7 @@ static bool macapk_x18_capability_ok() {
         return cached == pid;
 
     const uint32_t sdk = macapk_x18_main_sdk();
-    const bool legacy = sdk && sdk < (13u << 16);
+    const bool legacy = macapk_x18_legacy_sdk(sdk);
     const char* variant = !sdk ? "unknown" : legacy ? "legacy" : "canonical";
     std::fprintf(stderr, "[x18] variant=%s have_api=%d survives=%d pid=%d\n",
                  variant, have_api, survives, (int)pid);
