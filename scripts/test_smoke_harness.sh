@@ -93,5 +93,47 @@ fi
 expect_rc 1 "flip failure exits 1" flip_run 1
 expect_rc 1 "flip_apks naming an unpinned id exits 1" "$SMOKE" --apks "$T/flipbad.json" --offline --flip-only --flip-script "$T/flip-stub.sh" --out "$T/flip-result2.json"
 
+mkdir -p "$T/wtree/home/Library/Logs/macapk"
+: >"$T/wapp.log"
+sleep 30 &
+LIVE_PID=$!
+expect_rc 0 "watch-window: live process, no hs_err for the whole window passes" "$SMOKE" --watch-window "$T/wapp.log" "$T/wtree" 2 "$LIVE_PID"
+(sleep 1 && : >"$T/wtree/home/Library/Logs/macapk/hs_err_pid99999.log") &
+expect_rc 1 "watch-window: hs_err written after the capture but inside the window fails" "$SMOKE" --watch-window "$T/wapp.log" "$T/wtree" 4 "$LIVE_PID"
+wait $! 2>/dev/null
+rm -f "$T/wtree/home/Library/Logs/macapk/"*
+kill "$LIVE_PID" 2>/dev/null
+wait "$LIVE_PID" 2>/dev/null
+expect_rc 1 "watch-window: process gone before the window ends fails" "$SMOKE" --watch-window "$T/wapp.log" "$T/wtree" 2 "$LIVE_PID"
+printf 'java: hs_err_pid123.log written\n' >"$T/wapp.log"
+expect_rc 1 "watch-window: hs_err text in the log fails" "$SMOKE" --watch-window "$T/wapp.log" "$T/wtree" 2 "$$"
+
+mkdir -p "$T/fhome/Library/Application Support/Droidmac"
+FP() { "$SMOKE" --live-fingerprint "$T/fhome"; }
+FP >"$T/fp1.txt"
+FP >"$T/fp2.txt"
+if cmp -s "$T/fp1.txt" "$T/fp2.txt"; then echo "PASS: live-dir fingerprint is stable when untouched"; else
+  echo "FAIL: live-dir fingerprint changed with no write"
+  FAILS=$((FAILS + 1))
+fi
+touch -t 202001010000 "$T/fhome/Library/Application Support/Droidmac/runtime-variant"
+FP >"$T/fp3.txt"
+if ! cmp -s "$T/fp2.txt" "$T/fp3.txt" && grep -q 'runtime-variant: present' "$T/fp3.txt"; then
+  echo "PASS: live-dir fingerprint detects a new runtime-variant"
+else
+  echo "FAIL: fingerprint missed a new runtime-variant file"
+  FAILS=$((FAILS + 1))
+fi
+FP >"$T/fp4.txt"
+touch -t 202101010000 "$T/fhome/Library/Application Support/Droidmac/runtime-variant"
+FP >"$T/fp5.txt"
+if ! cmp -s "$T/fp4.txt" "$T/fp5.txt"; then echo "PASS: live-dir fingerprint detects an mtime change"; else
+  echo "FAIL: fingerprint missed an mtime change"
+  FAILS=$((FAILS + 1))
+fi
+
+printf '{"apks":[{"id":"c","path":"%s","sha256":"%s","env":{"K":"a,b"}}]}\n' "$T/moved.apk" "$GOOD" >"$T/comma.json"
+expect_rc 2 "env value containing a comma is rejected" "$SMOKE" --apks "$T/comma.json" --offline --verify-apks
+
 echo "failures: $FAILS"
 [[ "$FAILS" -eq 0 ]]

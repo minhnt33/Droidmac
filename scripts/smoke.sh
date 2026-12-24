@@ -5,7 +5,7 @@
 #   1. the log has "angle: first frame presented"
 #   2. a self_capture PNG (/tmp/macapk_capture_<pid>_<source>.png, see runtime/include/macapk/self_capture.h) is non-blank
 #   3. EVERY runtime / elfexec pid logged "[x18] variant=<v> have_api=<b> survives=1 pid=<pid>"
-#   4. no hs_err (log text or hs_err_pid*.log)
+#   4. no hs_err (log text or hs_err_pid*.log) and the app still running at the END of the window (polled after the capture too)
 #   5. debug/paths_root_check.sh agrees on the Droidmac root across launcher / stub / java logs
 # The default variant runs from its own isolated HOME + MACAPK_RUNTIME_ROOT; the non-default one
 # from a second, separate root. A modern variant on a host that cannot keep x18 (macOS < 26.4) is only
@@ -17,6 +17,7 @@
 #                         [--flip-only] [--flip-script FILE]
 #        scripts/smoke.sh --check-x18 LOG VARIANT PID...
 #        scripts/smoke.sh --check-png FILE
+#        scripts/smoke.sh --watch-window LOG TREE SECS LPID | --live-fingerprint HOME
 # Exit: 0 all pass, 1 any check failed (including sha256 mismatch / missing pin), 2 usage / environment.
 #
 # The APK list is not an env var and not an argument list on purpose: the sha256 pins are the contract.
@@ -151,6 +152,9 @@ cache = ex(d.get("cache_dir", "~/Library/Caches/Droidmac-smoke"))
 print("CACHE=" + cache)
 for a in d.get("apks", []):
     p = ex(a["path"]) if "path" in a else os.path.join(cache, a.get("file", ""))
+    for k, v in a.get("env", {}).items():
+        if "," in str(k) or "," in str(v):
+            print("manifest: FAIL: %s: env %s contains ',' (env is passed comma-separated)" % (a.get("id", ""), k), file=sys.stderr); sys.exit(2)
     env = ",".join("%s=%s" % kv for kv in sorted(a.get("env", {}).items()))
     f = [a.get("id", ""), a.get("role", ""), a.get("label", ""), a.get("version", ""), p,
          a.get("sha256", ""), a.get("url", ""), env]
@@ -208,6 +212,77 @@ verify_apks() {
   return "$bad"
 }
 
+now_ms() { perl -MTime::HiRes=time -e 'printf "%d\n", time()*1000'; }
+
+# Our processes: command line mentions the tree. Excludes this shell and grep.
+tree_pids() { ps -axo pid=,command= | grep -F "$1" | grep -v 'grep -F' | awk '{print $1}' | grep -vx "$$" || true; }
+# Runtime / elfexec pids only (the ones that must print the eager x18 line).
+runtime_pids() {
+  ps -axo pid=,command= | grep -F "$1" | grep -v 'grep -F' |
+    grep -E "/Contents/MacOS/\.|macapk-runtime|macapk-elfexec" | awk '{print $1}' | grep -vx "$$" || true
+}
+
+rss_sum_kb() {
+  local p total=0 r
+  for p in $(tree_pids "$1"); do
+    r="$(ps -o rss= -p "$p" 2>/dev/null | tr -d ' ')"
+    [[ -n "$r" ]] && total=$((total + r))
+  done
+  echo "$total"
+}
+
+# hs_err_hits <log> <tree> [pid...] : count of crash evidence. The runtime aims -XX:ErrorFile at
+# <HOME>/Library/Logs/macapk/ (main.cpp), i.e. inside the run's own tree; /tmp is only consulted for the exact
+# names of the pids we launched, never for any newer hs_err file.
+hs_err_hits() {
+  local lg="$1" tree="$2" n=0 f p
+  shift 2
+  grep -q 'hs_err' "$lg" 2>/dev/null && n=$((n + 1))
+  for f in "$tree"/hs_err_pid*.log "$tree"/home/Library/Logs/macapk/hs_err_pid*.log; do
+    [[ -f "$f" ]] && n=$((n + 1))
+  done
+  for p in "$@"; do
+    f="/tmp/hs_err_pid${p}.log"
+    [[ -f "$f" && "$f" -nt "$lg" ]] && n=$((n + 1))
+  done
+  echo "$n"
+}
+
+# watch_window <log> <tree> <deadline_ms> <lpid> : keep polling until the window deadline. Fails (rc 1) on any
+# hs_err, or when the launched process and every runtime pid are gone before the deadline. Sets WW_HS WW_DIED WW_PIDS
+# and raises the caller's `peak` (dynamic scope) when it has one.
+watch_window() {
+  local lg="$1" tree="$2" deadline="$3" lpid="$4" cur rss
+  WW_HS=0 WW_DIED=0 WW_PIDS=""
+  while [[ "$(now_ms)" -lt "$deadline" ]]; do
+    cur="$(runtime_pids "$tree" | tr '\n' ' ')"
+    # shellcheck disable=SC2086
+    WW_PIDS="$(printf '%s\n' $WW_PIDS $cur | sort -un | tr '\n' ' ')"
+    # shellcheck disable=SC2086
+    WW_HS="$(hs_err_hits "$lg" "$tree" $WW_PIDS)"
+    [[ "$WW_HS" -eq 0 ]] || break
+    if ! kill -0 "$lpid" 2>/dev/null && [[ -z "$cur" ]]; then
+      WW_DIED=1
+      break
+    fi
+    rss="$(rss_sum_kb "$tree")"
+    [[ "$rss" -gt "${peak:-0}" ]] && peak="$rss"
+    sleep 0.25
+  done
+  [[ "$WW_HS" -eq 0 && "$WW_DIED" -eq 0 ]]
+}
+
+# live_fingerprint <home> : read-only listing+mtime fingerprint of the REAL user's Droidmac support dir.
+live_fingerprint() {
+  local d="$1/Library/Application Support/Droidmac"
+  if [[ -d "$d" ]]; then
+    find "$d" -maxdepth 2 -exec stat -f '%N %m' {} + 2>/dev/null | LC_ALL=C sort
+    if [[ -e "$d/runtime-variant" ]]; then echo "runtime-variant: present"; else echo "runtime-variant: absent"; fi
+  else
+    echo "dir: absent"
+  fi
+}
+
 # --- arg parsing ---------------------------------------------------------------------------------
 
 case "${1:-}" in
@@ -218,6 +293,26 @@ case "${1:-}" in
     exit 2
   }
   check_x18 "$@"
+  exit $?
+  ;;
+--watch-window)
+  shift
+  [[ $# -eq 4 && "$3" =~ ^[0-9]+$ ]] || {
+    log "usage: $0 --watch-window LOG TREE SECS LPID"
+    exit 2
+  }
+  watch_window "$1" "$2" $(($(now_ms) + $3 * 1000)) "$4"
+  rc=$?
+  log "watch-window: hs_err=$WW_HS died=$WW_DIED"
+  exit $rc
+  ;;
+--live-fingerprint)
+  shift
+  [[ $# -eq 1 ]] || {
+    log "usage: $0 --live-fingerprint HOME"
+    exit 2
+  }
+  live_fingerprint "$1"
   exit $?
   ;;
 --check-png)
@@ -308,6 +403,8 @@ OS_MINOR="$(sw_vers -productVersion | cut -d. -f2)"
 MODERN_CAN_RUN=1
 if [[ "$OS_MAJOR" -lt 26 || ("$OS_MAJOR" -eq 26 && "${OS_MINOR:-0}" -lt 4) ]]; then MODERN_CAN_RUN=0; fi
 
+HOME_REAL="$HOME"
+LIVE_BEFORE="$(live_fingerprint "$HOME_REAL")"
 WORK="$(mktemp -d /tmp/macapk-smoke.XXXXXX)"
 RESULTS="$WORK/results.tsv"
 : >"$RESULTS"
@@ -319,30 +416,12 @@ cleanup() {
 }
 trap cleanup EXIT
 
-now_ms() { perl -MTime::HiRes=time -e 'printf "%d\n", time()*1000'; }
-
-# Our processes: command line mentions the tree. Excludes this shell and grep.
-tree_pids() { ps -axo pid=,command= | grep -F "$1" | grep -v 'grep -F' | awk '{print $1}' | grep -vx "$$" || true; }
-# Runtime / elfexec pids only (the ones that must print the eager x18 line).
-runtime_pids() {
-  ps -axo pid=,command= | grep -F "$1" | grep -v 'grep -F' |
-    grep -E "/Contents/MacOS/\.|macapk-runtime|macapk-elfexec" | awk '{print $1}' | grep -vx "$$" || true
-}
 kill_tree() {
   local p
   for p in $(tree_pids "$1"); do kill -TERM "$p" 2>/dev/null || true; done
   sleep 1
   for p in $(tree_pids "$1"); do kill -KILL "$p" 2>/dev/null || true; done
 }
-rss_sum_kb() {
-  local p total=0 r
-  for p in $(tree_pids "$1"); do
-    r="$(ps -o rss= -p "$p" 2>/dev/null | tr -d ' ')"
-    [[ -n "$r" ]] && total=$((total + r))
-  done
-  echo "$total"
-}
-
 # env_tree <home> <root> <apps> <canon> cmd... : isolated HOME, separate MACAPK_RUNTIME_ROOT when <root> is set.
 env_tree() {
   local home="$1" rt="$2" apps="$3" canon="$4"
@@ -383,23 +462,13 @@ stage_variant() {
   }
 }
 
-hs_err_hits() { # <log> <tree> <pid>...
-  local lg="$1" tree="$2" n=0 f
-  shift 2
-  grep -q 'hs_err' "$lg" 2>/dev/null && n=$((n + 1))
-  for f in "$tree"/hs_err_pid*.log /tmp/hs_err_pid*.log; do
-    [[ -f "$f" && "$f" -nt "$lg" ]] && n=$((n + 1))
-  done
-  echo "$n"
-}
-
 # smoke_app <label> <variant> <apk-row> : run one APK under the staged tree, record the verdict.
 smoke_app() {
   local label="$1" variant="$2" row="$3"
   local id ver path sha url envs
   IFS=$'\x1f' read -r id _ _ ver path sha url envs <<<"$row"
   local before wrapper lg t0 frame_ms="" peak=0 rss pids png_ok=0 x18_ok=0 frame=0 detail="" status=PASS
-  local appenv=() kv
+  local appenv=() kv kvs
   [[ -n "$envs" ]] && IFS=',' read -r -a kvs <<<"$envs" && for kv in "${kvs[@]}"; do appenv+=("$kv"); done
   local h="$CANON/Contents/bin/macapk-installhelper"
   before="$(ls "$APPS" 2>/dev/null | sort)"
@@ -443,7 +512,7 @@ smoke_app() {
 
   local want_variant="legacy"
   [[ "$variant" == modern ]] && want_variant="canonical"
-  local capture_done=0 settle_until=0
+  local capture_done=0 settle_until=0 cap_pids="" died=0
   while [[ "$(now_ms)" -lt "$deadline" ]]; do
     rss="$(rss_sum_kb "$TREE")"
     [[ "$rss" -gt "$peak" ]] && peak="$rss"
@@ -454,6 +523,7 @@ smoke_app() {
     fi
     if [[ "$frame" -eq 1 && "$capture_done" -eq 0 && "$(now_ms)" -ge "$settle_until" ]]; then
       pids="$(runtime_pids "$TREE" | tr '\n' ' ')"
+      cap_pids="$pids"
       local p
       for p in $pids; do
         rm -f "/tmp/macapk_capture_${p}.done"
@@ -471,7 +541,15 @@ smoke_app() {
     sleep 0.25
   done
 
-  pids="$(runtime_pids "$TREE" | tr '\n' ' ')"
+  local hs paths_ok=0
+  if [[ "$frame" -eq 1 ]]; then
+    watch_window "$lg" "$TREE" "$deadline" "$lpid" || true
+    died="$WW_DIED"
+  fi
+  local now_pids
+  now_pids="$(runtime_pids "$TREE")"
+  # shellcheck disable=SC2086
+  pids="$(printf '%s\n' $cap_pids ${WW_PIDS:-} $now_pids | sort -un | tr '\n' ' ')"
   local p f
   for p in $pids; do
     for f in /tmp/macapk_capture_${p}_*.png; do
@@ -483,14 +561,14 @@ smoke_app() {
     done
   done
   if [[ -n "$pids" ]] && check_x18 "$lg" "$want_variant" $pids >>"$TREE/x18-$id.log" 2>&1; then x18_ok=1; fi
-  local hs paths_ok=0
-  hs="$(hs_err_hits "$lg" "$TREE")"
+  # shellcheck disable=SC2086
+  hs="$(hs_err_hits "$lg" "$TREE" $pids)"
   if "$ROOT/debug/paths_root_check.sh" "$TREE/install-$id.log" "$lg" "$lg" >"$TREE/paths-$id.log" 2>&1; then paths_ok=1; fi
   kill_tree "$TREE"
-  for p in $pids; do rm -f "/tmp/macapk_capture_${p}"*; done
+  for p in $pids; do rm -f "/tmp/macapk_capture_${p}.done" "/tmp/macapk_capture_req_${p}" /tmp/macapk_capture_${p}_*.png; done
   [[ -n "$frame_ms" ]] || frame_ms=0
-  [[ "$frame" -eq 1 && "$png_ok" -eq 1 && "$x18_ok" -eq 1 && "$hs" -eq 0 && "$paths_ok" -eq 1 ]] || status=FAIL
-  detail="first_frame=$frame png_nonblank=$png_ok x18=$x18_ok($want_variant) hs_err=$hs paths_root=$paths_ok pids=${pids:-none}"
+  [[ "$frame" -eq 1 && "$png_ok" -eq 1 && "$x18_ok" -eq 1 && "$hs" -eq 0 && "$died" -eq 0 && "$paths_ok" -eq 1 ]] || status=FAIL
+  detail="first_frame=$frame png_nonblank=$png_ok x18=$x18_ok($want_variant) hs_err=$hs died_in_window=$died paths_root=$paths_ok pids=${pids:-none}"
   record "$label" "$variant" "$id" "$status" "$frame_ms" "$peak" "$detail"
 }
 
@@ -546,6 +624,13 @@ if [[ "$FLIP_ONLY" -eq 0 ]]; then
   run_variant other "$OTHER"
 fi
 run_flip
+
+LIVE_AFTER="$(live_fingerprint "$HOME_REAL")"
+if [[ "$LIVE_BEFORE" == "$LIVE_AFTER" ]]; then
+  record live live-dir-untouched - PASS 0 0 "live Application Support/Droidmac fingerprint unchanged"
+else
+  record live live-dir-untouched - FAIL 0 0 "live Application Support/Droidmac changed during the run (or another process wrote it)"
+fi
 
 mkdir -p "$(dirname "$OUT")"
 python3 -I - "$RESULTS" "$OUT" "$OS_MAJOR.$OS_MINOR" "$WINDOW" <<'PY'
