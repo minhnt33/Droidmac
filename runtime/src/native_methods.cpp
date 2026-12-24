@@ -3443,6 +3443,25 @@ jlong JNICALL nativeBootTimeNanosImpl(JNIEnv*, jclass) {
     }();
     return static_cast<jlong>((mach_continuous_time() * tb.numer) / tb.denom);
 }
+// com.macapk.loader.AnrWatchdog: the "App Not Responding" sheet (cocoa_bridge.mm).
+}  // namespace
+extern "C" void MacApkAnrSheetShow(const char* dumpPath);
+extern "C" void MacApkAnrSheetDismiss(void);
+namespace {
+void JNICALL anrSheetShowImpl(JNIEnv* env, jclass, jstring path) {
+    const char* c = path ? env->GetStringUTFChars(path, nullptr) : nullptr;
+    MacApkAnrSheetShow(c);
+    if (c) env->ReleaseStringUTFChars(path, c);
+}
+void JNICALL anrSheetDismissImpl(JNIEnv*, jclass) { MacApkAnrSheetDismiss(); }
+const JNINativeMethod kAnrSheet[] = {
+    {const_cast<char*>("nativeSheetShow"),
+     const_cast<char*>("(Ljava/lang/String;)V"),
+     reinterpret_cast<void*>(anrSheetShowImpl)},
+    {const_cast<char*>("nativeSheetDismiss"),
+     const_cast<char*>("()V"),
+     reinterpret_cast<void*>(anrSheetDismissImpl)},
+};
 const JNINativeMethod kNativeBootTime[] = {
     {const_cast<char*>("nativeBootTimeNanos"),
      const_cast<char*>("()J"),
@@ -4481,6 +4500,8 @@ void RegisterAllNativeMethods(JNIEnv* env) {
     Bind(env, "com/macapk/loader/NativeLog",   kNativeQos,
          sizeof(kNativeQos)          / sizeof(kNativeQos[0]));
     RegisterHostProxyNativeMethods(env);
+    Bind(env, "com/macapk/loader/AnrWatchdog", kAnrSheet,
+         sizeof(kAnrSheet)           / sizeof(kAnrSheet[0]));
     Bind(env, "com/macapk/loader/NativeLog",   kNativeBootTime,
          sizeof(kNativeBootTime)     / sizeof(kNativeBootTime[0]));
     Bind(env, "com/macapk/loader/NativeLog",   kNativePairipGate,

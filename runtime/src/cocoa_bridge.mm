@@ -10951,6 +10951,74 @@ static void install_fps_cap_menu(NSMenu* mainMenu) {
     if (initial >= 0) g_user_fps_cap.store(initial, std::memory_order_relaxed);
 }
 
+// ---- "App Not Responding" sheet (P5-ANR-SHEET). AnrWatchdog.java calls these (bound in
+// native_methods.cpp) when the Java main thread has not answered for 5 s. The AppKit main
+// thread is a different thread from the Java one, so it can still draw the sheet. Wait only
+// dismisses; Close takes the same clean quit as Cmd-Q. All state is touched on the main thread.
+static NSAlert* g_anr_alert = nil;      // owned (MRC); non-nil while the sheet is up
+static NSWindow* g_anr_sheet_parent = nil;   // nil: app-modal fallback (no visible window)
+
+static void anr_sheet_finish(NSModalResponse code) {
+    NSAlert* alert = g_anr_alert;
+    if (!alert) return;
+    g_anr_alert = nil;
+    g_anr_sheet_parent = nil;
+    [alert autorelease];
+    if (code == NSAlertSecondButtonReturn) {
+        std::fprintf(stderr, "[macapk] ANR sheet: Close chosen; exiting cleanly\n");
+        std::fflush(stderr);
+        macapk::macapk_terminate_now(0);
+    } else {
+        std::fprintf(stderr, "[macapk] ANR sheet: Wait chosen\n");
+    }
+}
+
+extern "C" void MacApkAnrSheetShow(const char* dumpPath) {
+    NSString* dump = (dumpPath && *dumpPath) ? [NSString stringWithUTF8String:dumpPath] : nil;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (g_anr_alert) return;
+        NSWindow* parent = nil;
+        for (NSWindow* w in [NSApp windows]) {
+            if ([w isVisible] && ![w isMiniaturized] && w.attachedSheet == nil) { parent = w; break; }
+        }
+        NSString* name = parent.title.length ? parent.title
+                       : [[NSRunningApplication currentApplication] localizedName];
+        if (!name.length) name = [[NSProcessInfo processInfo] processName];
+        NSAlert* alert = [[NSAlert alloc] init];
+        alert.alertStyle = NSAlertStyleWarning;
+        alert.messageText = @"App Not Responding";
+        NSString* body = [NSString stringWithFormat:
+            @"%@ is not responding.\nThe app appears to be unresponsive. Wait or close it now.", name];
+        if (dump) body = [body stringByAppendingFormat:@"\n\nDiagnostic dump: %@", dump];
+        alert.informativeText = body;
+        [alert addButtonWithTitle:@"Wait"];
+        NSButton* close = [alert addButtonWithTitle:@"Close"];
+        if ([close respondsToSelector:@selector(setHasDestructiveAction:)]) {
+            close.hasDestructiveAction = YES;
+        }
+        g_anr_alert = alert;
+        g_anr_sheet_parent = parent;
+        if (parent) {
+            [alert beginSheetModalForWindow:parent completionHandler:^(NSModalResponse r) {
+                anr_sheet_finish(r);
+            }];
+        } else {
+            anr_sheet_finish([alert runModal]);
+        }
+    });
+}
+
+extern "C" void MacApkAnrSheetDismiss(void) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!g_anr_alert) return;
+        if (g_anr_sheet_parent) {
+            [g_anr_sheet_parent endSheet:g_anr_alert.window returnCode:NSModalResponseStop];
+        } else {
+            [NSApp abortModal];
+        }
+    });
+}
+
 static void install_menu_bar(NSString* appTitle) {
     NSMenu* mainMenu = [[NSMenu alloc] init];
 

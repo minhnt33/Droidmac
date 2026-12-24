@@ -23,15 +23,35 @@
 // reads nothing private and changes nothing the app can observe: the posted
 // no-op is invisible, and a healthy main thread pays one empty message every
 // 2 seconds. MACAPK_ANR_WATCHDOG=0 turns it off.
+//
+// SHEET (P5-ANR-SHEET): the same report is also written to a file in the logs
+// directory (ANR_<time>_pid<pid>.txt, next to the hs_err dumps) and a native
+// "App Not Responding" sheet with Wait / Close is shown over the window (see
+// cocoa_bridge.mm, MacApkAnrSheet). Wait just dismisses it; Close takes the
+// normal clean quit. The sheet is dismissed by itself if the main thread
+// recovers. MACAPK_ANR_SHEET=0 keeps the dump but shows no sheet.
+// MACAPK_ANR_DEBUG_STALL_MS=<ms> blocks the main thread once for that long
+// (a debug hook to provoke the stall on purpose).
 package com.macapk.loader;
 
 import android.os.Handler;
 import android.os.Looper;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Consumer;
 import java.lang.management.LockInfo;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MonitorInfo;
 import java.lang.management.ThreadInfo;
+import java.lang.management.RuntimeMXBean;
 import java.util.concurrent.atomic.AtomicLong;
 
 final class AnrWatchdog {
@@ -42,6 +62,28 @@ final class AnrWatchdog {
     private static final int MAX_FRAMES = 40;
 
     private AnrWatchdog() {}
+
+    /** The "not responding" sheet. Native in production; a fake in the host gate. */
+    interface Sheet {
+        void show(String dumpPath);
+        void dismiss();
+    }
+
+    /** Bound in native_methods.cpp; both are non-blocking (the sheet lives on the AppKit thread). */
+    private static native void nativeSheetShow(String dumpPath);
+    private static native void nativeSheetDismiss();
+
+    private static final Sheet NATIVE_SHEET = new Sheet() {
+        @Override public void show(String dumpPath) { nativeSheetShow(dumpPath); }
+        @Override public void dismiss() { nativeSheetDismiss(); }
+    };
+
+    /** What the watchdog remembers between checks. */
+    static final class Stall {
+        boolean reported;   // this stall already dumped
+        boolean sheetUp;
+        int dumps;
+    }
 
     static void start() {
         if ("0".equals(System.getenv("MACAPK_ANR_WATCHDOG"))) return;
@@ -60,20 +102,21 @@ final class AnrWatchdog {
             // launches where the watchdog won the race (2026-11-13).
             while (!Looper.macapkHasMainThread()) Thread.sleep(CHECK_MS);
             Handler handler = new Handler(Looper.getMainLooper());
+            long debugStallMs = debugStallMs();
+            if (debugStallMs > 0) {
+                handler.post(() -> {
+                    try { Thread.sleep(debugStallMs); } catch (InterruptedException ignored) { }
+                });
+            }
             AtomicLong lastRun = new AtomicLong(System.nanoTime());
-            boolean reportedThisStall = false;
-            int dumps = 0;
-            while (dumps < MAX_DUMPS) {
+            Stall st = new Stall();
+            Sheet sheet = "0".equals(System.getenv("MACAPK_ANR_SHEET")) ? null : NATIVE_SHEET;
+            File logsDir = logsDirectory();
+            while (st.dumps < MAX_DUMPS || st.sheetUp) {
                 handler.post(() -> lastRun.set(System.nanoTime()));
                 Thread.sleep(CHECK_MS);
-                long stalledNs = System.nanoTime() - lastRun.get();
-                if (stalledNs < STALL_NS) {
-                    reportedThisStall = false;   // recovered: the next stall gets its own report
-                } else if (!reportedThisStall) {
-                    reportedThisStall = true;
-                    dumps++;
-                    dumpAllThreads(stalledNs / 1_000_000);
-                }
+                step(System.nanoTime() - lastRun.get(), st, logsDir, sheet,
+                    line -> NativeLog.w(TAG, line));
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -82,8 +125,80 @@ final class AnrWatchdog {
         }
     }
 
-    private static void dumpAllThreads(long stalledMs) {
-        NativeLog.w(TAG, "=== main thread has not answered for " + stalledMs
+    /**
+     * One watchdog decision for a main thread that has not answered for
+     * stalledNs. A first stall report dumps (log + file) and raises the sheet;
+     * a recovery lowers it and re-arms. Package-private so the host gate drives
+     * it with a fake sheet and a temp logs directory.
+     */
+    static void step(long stalledNs, Stall st, File logsDir, Sheet sheet, Consumer<String> log) {
+        if (stalledNs < STALL_NS) {
+            st.reported = false;   // recovered: the next stall gets its own report
+            if (st.sheetUp) {
+                st.sheetUp = false;
+                if (sheet != null) sheet.dismiss();
+            }
+        } else if (!st.reported && st.dumps < MAX_DUMPS) {
+            st.reported = true;
+            st.dumps++;
+            List<String> lines = dumpAllThreads(stalledNs / 1_000_000);
+            for (String l : lines) log.accept(l);
+            File f = writeDump(logsDir, lines, log);
+            if (sheet != null) {
+                st.sheetUp = true;
+                sheet.show(f == null ? "" : f.getAbsolutePath());
+            }
+        }
+    }
+
+    private static long debugStallMs() {
+        String v = System.getenv("MACAPK_ANR_DEBUG_STALL_MS");
+        if (v == null || v.isEmpty()) return 0;
+        try {
+            return Math.max(0, Long.parseLong(v.trim()));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    /**
+     * The directory main.cpp already aims -XX:ErrorFile at (a repo logs/ or
+     * ~/Library/Logs/macapk), so the ANR dump sits beside the hs_err dumps.
+     */
+    static File logsDirectory() {
+        try {
+            RuntimeMXBean rt = ManagementFactory.getRuntimeMXBean();
+            for (String a : rt.getInputArguments()) {
+                if (a.startsWith("-XX:ErrorFile=")) {
+                    File parent = new File(a.substring("-XX:ErrorFile=".length())).getParentFile();
+                    if (parent != null) return parent;
+                }
+            }
+        } catch (RuntimeException e) {
+            NativeLog.w(TAG, "could not read JVM arguments: " + e);
+        }
+        String home = System.getProperty("user.home");
+        return new File(home == null || home.isEmpty() ? "." : home, "Library/Logs/macapk");
+    }
+
+    private static File writeDump(File dir, List<String> lines, Consumer<String> log) {
+        if (dir == null) return null;
+        try {
+            Files.createDirectories(dir.toPath());
+            String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new Date());
+            File f = new File(dir, "ANR_" + stamp + "_pid" + ProcessHandle.current().pid() + ".txt");
+            Files.write(f.toPath(), lines, StandardCharsets.UTF_8);
+            log.accept("ANR thread dump saved to " + f);
+            return f;
+        } catch (IOException | RuntimeException e) {
+            log.accept("could not save the ANR dump under " + dir + ": " + e);
+            return null;
+        }
+    }
+
+    private static List<String> dumpAllThreads(long stalledMs) {
+        List<String> out = new ArrayList<>();
+        out.add("=== main thread has not answered for " + stalledMs
             + " ms (Android would report an ANR). All threads follow. ===");
         // dumpAllThreads(true, true): with each thread's held monitors and
         // java.util.concurrent locks. ThreadInfo.toString() stops at 8 frames,
@@ -98,19 +213,20 @@ final class AnrWatchdog {
                     head.append(" held by \"").append(t.getLockOwnerName()).append('"');
                 }
             }
-            NativeLog.w(TAG, head.toString());
+            out.add(head.toString());
             StackTraceElement[] frames = t.getStackTrace();
             MonitorInfo[] held = t.getLockedMonitors();
             for (int i = 0; i < Math.min(frames.length, MAX_FRAMES); i++) {
-                NativeLog.w(TAG, "    at " + frames[i]);
+                out.add("    at " + frames[i]);
                 for (MonitorInfo m : held) {
-                    if (m.getLockedStackDepth() == i) NativeLog.w(TAG, "      - holds " + m);
+                    if (m.getLockedStackDepth() == i) out.add("      - holds " + m);
                 }
             }
             for (LockInfo l : t.getLockedSynchronizers()) {
-                NativeLog.w(TAG, "    holds " + l);
+                out.add("    holds " + l);
             }
         }
-        NativeLog.w(TAG, "=== end of ANR thread dump ===");
+        out.add("=== end of ANR thread dump ===");
+        return out;
     }
 }
