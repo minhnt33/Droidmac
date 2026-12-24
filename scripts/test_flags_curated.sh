@@ -33,9 +33,17 @@ print("ok: %d curated flags, all described and present in sources" % len(flags))
 PY
 
 L="$ROOT/launcher"
+# BuildInfo.generated.swift is gitignored (written by build_launcher.sh), so a
+# clean checkout has none: compile against a stub instead.
+cat >"$T/BuildInfo.generated.swift" <<'EOF'
+enum BuildInfo {
+    static let id = "flags-curated-test"
+    static let releaseVersion: String? = nil
+}
+EOF
 swiftc -Onone -parse-as-library -target arm64-apple-macos15.0 -framework AppKit \
   -o "$T/macapk-installhelper" "$L/InstallHelperMain.swift" "$L/InstallCore.swift" \
-  "$L/BundleGenerator.swift" "$L/BuildInfo.generated.swift"
+  "$L/BundleGenerator.swift" "$T/BuildInfo.generated.swift"
 
 VARIANT="$T/home/Library/Application Support/Droidmac/runtime-variant"
 for choice in legacy modern auto; do
