@@ -384,13 +384,6 @@ let kSupportedApkExtensions: Set<String> = ["apk", "apkm", "xapk", "apks", "apkx
 /// reworded, update this constant with it.
 let kUnsupportedAbiMarker = "APK ships NO usable ABI"
 
-/// Filename of the runtime binary inside Contents/Resources when the
-/// launcher is bundled, OR at runtime/build/bin/ in the dev tree.
-private let kRuntimeBinaryName = "macapk-runtime"
-
-/// Dev-tree path relative to the project root.
-private let kRuntimeDevTreePath = "runtime/build/bin/macapk-runtime"
-
 // MARK: - Launcher settings persistence
 //
 // Launcher-level preferences that must survive a relaunch. Deliberately a
@@ -764,7 +757,7 @@ final class LaunchModel: ObservableObject {
     }
 
     /// Resolve the directory the repo keeps logs in. Walks up from the
-    /// launcher bundle the same way runtimePath() does: <project>/build/
+    /// launcher bundle: <project>/build/
     /// Droidmac.app, so two parents up gets to the project root that
     /// contains `logs/`. If we can't find a project root (e.g. the .app
     /// was copied to /Applications), fall back to
@@ -1110,36 +1103,10 @@ final class LaunchModel: ObservableObject {
     var runLogTimers: [pid_t: DispatchSourceTimer] = [:]
     var terminationObserver: NSObjectProtocol?
 
-    /// Resolve the runtime binary's absolute path. Lookup order:
-    ///   1. Bundled at Contents/Resources/macapk-runtime.
-    ///   2. Sibling dev-tree path (..//.. up to 3 levels), so running
-    ///      the launcher straight from an Xcode/SwiftPM build works
-    ///      without copying binaries around.
-    ///   3. /usr/local/bin/macapk-runtime (legacy install location).
-    /// Returns nil if no candidate exists; the launcher's status row
-    /// surfaces this with a build hint.
+    /// Stage before guest work so the runtime and its sibling helpers match.
+    /// View rendering must use resolveRuntime() to avoid staging on redraw.
     func runtimePath() -> String? {
-        let fm = FileManager.default
-        if let bundled = Bundle.main.path(forResource: kRuntimeBinaryName,
-                                          ofType: nil) {
-            return bundled
-        }
-        let bundleURL = Bundle.main.bundleURL
-        let basename = (kRuntimeDevTreePath as NSString).lastPathComponent
-        let candidates = [
-            bundleURL.deletingLastPathComponent()
-                .appendingPathComponent("../\(kRuntimeDevTreePath)").path,
-            bundleURL.deletingLastPathComponent().deletingLastPathComponent()
-                .appendingPathComponent(kRuntimeDevTreePath).path,
-            bundleURL.deletingLastPathComponent().deletingLastPathComponent()
-                .deletingLastPathComponent()
-                .appendingPathComponent(kRuntimeDevTreePath).path,
-            "/usr/local/bin/\(basename)",
-        ]
-        for c in candidates {
-            if fm.fileExists(atPath: c) { return c }
-        }
-        return nil
+        RuntimeInstall.ensureStaged(log: { NSLog("[launcher] %@", $0) })?.path
     }
 
     /// Pending log lines awaiting batched flush onto the main thread.
@@ -1399,6 +1366,7 @@ struct ApkPeek {
         // `else if (s == "--peek-manifest") { need(1); a.peek_manifest =
         // argv[++i]; }`). Getting this wrong is silent: the wrong spelling
         // just exits non-zero and we fall back to name + size forever.
+        NSLog("[launcher] --peek-manifest runtime: %@", runtimePath)
         p.arguments = ["--peek-manifest", url.path]
         let out = Pipe()
         p.standardOutput = out
@@ -1752,6 +1720,7 @@ enum GmsCLI {
                             onStarted: ((Process) -> Void)? = nil) -> Answer {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: runtimePath)
+        NSLog("[launcher] --gms runtime: %@", runtimePath)
         p.arguments = ["--gms"] + args
         // ONE pipe for both streams. The runtime logs to stderr while a
         // subcommand runs, and two pipes with a single reader deadlock as soon
@@ -2318,7 +2287,7 @@ struct LauncherView: View {
                         .font(.system(.caption2, design: .monospaced))
                         .foregroundColor(.secondary)
                         .help("Stamped at launcher build time. If this does not change after a rebuild, you are running a cached app.")
-                    if let p = model.runtimePath() {
+                    if let p = RuntimeInstall.resolveRuntime()?.path {
                         HStack(spacing: 5) {
                             Text(URL(fileURLWithPath: p).lastPathComponent)
                                 .font(.system(.caption, design: .monospaced))
@@ -2332,7 +2301,7 @@ struct LauncherView: View {
                 }
                 // Missing-runtime warning ALWAYS shows -- it blocks
                 // every launch and tells the user how to fix it.
-                if model.runtimePath() == nil {
+                if RuntimeInstall.resolveRuntime() == nil {
                     HStack(spacing: 5) {
                         Text("runtime not found")
                             .font(.caption)
@@ -2341,7 +2310,7 @@ struct LauncherView: View {
                             .foregroundColor(.orange)
                             .font(.system(size: 10))
                     }
-                    .help("Build the runtime first: runtime/scripts/build.sh")
+                    .help(missingRuntimeHelp)
                 }
             }
             // v1.0.1171: Accounts, left of the gear. Signing in with Google
@@ -2700,7 +2669,7 @@ struct LauncherView: View {
             ? "Removing every app, then the runtime…"
             : "Removing the runtime…"
         model.statusKind = .info
-        let runtime = model.runtimePath()
+        let runtime = RuntimeInstall.resolveRuntime()?.path
         let root = model.androidRootURL()
         DispatchQueue.global(qos: .userInitiated).async {
             let log: (String) -> Void = { model.appendLog($0) }
@@ -3252,7 +3221,7 @@ struct LauncherView: View {
 
     /// Help text shown when the runtime binary can't be found on disk.
     private var missingRuntimeHelp: String {
-        "macapk-runtime not built yet. Run runtime/scripts/build.sh."
+        "The Droidmac runtime is unavailable. Choose Runtime: Install (top left) first."
     }
 
     // MARK: Status bar
@@ -3516,39 +3485,9 @@ struct LauncherView: View {
     /// Validate, optionally confirm, then extract-and-register.
     private func runInstall(_ request: LauncherInstallRequest) {
         guard let runtime = model.runtimePath() else {
-            model.status = "macapk-runtime not found. Build it with runtime/scripts/build.sh."
+            model.status = missingRuntimeHelp
             model.statusKind = .error
             return
-        }
-        // Installing needs the runtime too (the pipeline shells out to it for
-        // --extract-only). Say so plainly, because the failure otherwise is
-        // deeply confusing: runtimePath() finds the copy inside our own bundle,
-        // which uninstall left in place with its EXECUTE BIT CLEARED, so the
-        // install dies on a raw EACCES ("you don't have permission to view it")
-        // that names a file the user never heard of. The fix is one click and
-        // the button is already on screen.
-        if !RuntimeInstall.state().installed {
-            // v1.0.1018: self-heal instead of sending the user to the control
-            // panel. This is the SAME ensureStaged the per-app stub already
-            // calls on every launch (AppStubMain.swift), so it is not a new
-            // mechanism -- the first-install path was simply the one place that
-            // hard-errored instead of using it. Staging is per-user
-            // (~/Library/Application Support/Droidmac/runtime), needs no root,
-            // and is an APFS clone of ~15 files, so doing it inline is cheap.
-            //
-            // It still refuses to undo a DELIBERATE uninstall: ensureStaged
-            // returns nil when the runtime-removed marker is present, and we
-            // fall through to the original message in that case. So "I removed
-            // it on purpose" and "it was never staged" stay distinguishable,
-            // which is the whole reason that marker exists.
-            model.status = "Preparing the Droidmac runtime..."
-            model.statusKind = .info
-            if RuntimeInstall.ensureStaged(log: { model.appendLog($0) }) == nil {
-                model.status = "The Droidmac runtime is not installed, so apps cannot be "
-                    + "installed or launched. Choose Runtime: Install (top left) first."
-                model.statusKind = .error
-                return
-            }
         }
         let files = request.sourceFiles.filter {
             kSupportedApkExtensions.contains($0.pathExtension.lowercased())
@@ -3799,7 +3738,7 @@ struct LauncherView: View {
     /// rather than only this menu item.
     private func updateFromApk(_ app: InstalledApp) {
         guard let runtime = model.runtimePath() else {
-            model.status = "macapk-runtime not found. Build it with runtime/scripts/build.sh."
+            model.status = missingRuntimeHelp
             model.statusKind = .error
             return
         }
@@ -4420,7 +4359,7 @@ struct LauncherView: View {
             return
         }
         guard let runtimePath = model.runtimePath() else {
-            model.status = "macapk-runtime not found. Build it with runtime/scripts/build.sh."
+            model.status = missingRuntimeHelp
             model.statusKind = .error
             return
         }
@@ -6018,6 +5957,7 @@ final class InstalledLibrary: ObservableObject {
                     installLog("\(apkName): extract-only starting into \(appRoot)")
                     let p = Process()
                     p.executableURL = URL(fileURLWithPath: runtimePath)
+                    NSLog("[launcher] --apk runtime: %@", runtimePath)
                     p.arguments = ["--apk", apk.path,
                                    "--android-root", appRoot,
                                    "--extract-only"]
@@ -6543,7 +6483,7 @@ struct AppDetailSheet: View {
 
     /// The exact command line this app launches with, for bug reports.
     private func copyLaunchCommand() {
-        guard let runtime = model.runtimePath() else { return }
+        guard let runtime = RuntimeInstall.resolveRuntime()?.path else { return }
         var parts: [String] = []
         let env = model.defaultEnv.merging(current.env) { _, perApp in perApp }
         for k in env.keys.sorted() {
@@ -7049,7 +6989,7 @@ struct InstalledAppsView: View {
             model.appIconPath = ""
         }
         // Off the main actor: removing a multi-GB bundle beachballs the panel.
-        let rt = model.runtimePath() ?? ""
+        let rt = RuntimeInstall.resolveRuntime()?.path ?? ""
         let root = model.androidRootURL()
         model.status = "Uninstalling \(app.label)…"
         model.statusKind = .info
@@ -7206,7 +7146,7 @@ struct AccountsSheet: View {
 
     @ViewBuilder
     private var googleSection: some View {
-        if model.runtimePath() == nil {
+        if RuntimeInstall.resolveRuntime() == nil {
             // A missing runtime is why the buttons would do nothing, so say so
             // instead of offering a Sign in button that silently fails.
             Label("Droidmac cannot find its runtime, so it cannot manage "
@@ -7401,7 +7341,7 @@ struct AccountsSheet: View {
                     if showDiagnostics { loadDiagnostics() }
                 }
                 .controlSize(.small)
-                .disabled(model.runtimePath() == nil)
+                .disabled(RuntimeInstall.resolveRuntime() == nil)
             }
             if showDiagnostics {
                 ScrollView {
