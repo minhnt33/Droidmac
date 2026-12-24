@@ -52,6 +52,7 @@ namespace macapk { static void MacApkOverlayAttach(NSWindow* w); }
 #include <cstring>         // std::strcmp / std::memcpy
 #include <map>             // window policy phase 3: remembered boxes by activity token
 #include "frame_stats.h"
+#include "macapk/fps_cap.h"
 #include "macapk/self_capture.h"
 #include "macapk/screenshot_save.h"
 #include "macapk/screen_camera.h"      // Camera menu > Share Screen in Camera
@@ -6539,13 +6540,17 @@ static bool MacapkVsyncMatchPanel(void) {
 // fourth consumer of the refresh rate, route it here too; do not re-measure NSScreen yourself.
 static std::atomic<int> g_panel_hz{0};   // last measured+capped rate, for off-main-thread readers
 
+// View > Frame Rate Limit (fps_cap.h): -1 = no user choice, so MACAPK_MAX_FPS rules; else one of
+// 30/60/120/0 (0 = unlimited). It replaces the env clamp, so every consumer of the rate above moves together.
+static std::atomic<int> g_user_fps_cap{-1};
+
 static int MacapkMaxFps() {
     static int v = []{
         const char* e = std::getenv("MACAPK_MAX_FPS");
         int n = e ? atoi(e) : 120;
         return (n >= 24 && n <= 480) ? n : 120;
     }();
-    return v;
+    return fpscap::CeilingFor(g_user_fps_cap.load(std::memory_order_relaxed), v);
 }
 
 // Announce the resolved rate exactly once, from whichever path resolves it first. This single
@@ -10687,6 +10692,149 @@ static void install_window_menu(NSMenu* mainMenu, NSString* appTitle) {
     [g_window_menu_target applySavedMute];
 }
 
+}  // namespace macapk
+// ---- View > Frame Rate Limit + FPS HUD (P4-FPS-HUD-CAP). Logic: macapk/fps_cap.h.
+@interface MacApkFpsTarget : NSObject {
+    NSPanel* _hud;
+    NSTextField* _label;
+    NSTimer* _timer;
+    macapk::fpscap::FpsWindow _win;
+    double _fps;
+}
+- (void)macapkSetFpsCap:(NSMenuItem*)item;
+- (void)macapkToggleFpsHud:(id)sender;
+- (void)hudTick:(NSTimer*)t;
+@end
+@implementation MacApkFpsTarget
+- (instancetype)init {
+    if ((self = [super init])) _fps = -1.0;
+    return self;
+}
+- (int)currentCap {
+    return macapk::g_user_fps_cap.load(std::memory_order_relaxed);
+}
+- (void)macapkSetFpsCap:(NSMenuItem*)item {
+    const int cap = (int)[item tag];
+    if (!macapk::fpscap::IsValidCap(cap)) return;
+    macapk::g_user_fps_cap.store(cap, std::memory_order_relaxed);
+    NSScreen* scr = macapk::g_placeholder_window ? [macapk::g_placeholder_window screen] : nil;
+    if (!scr) scr = [NSScreen mainScreen];
+    const int hz = macapk::fpscap::EffectiveHz(scr ? (int)scr.maximumFramesPerSecond : 60,
+                                               macapk::MacapkMaxFps());
+    macapk::g_panel_hz.store(hz, std::memory_order_relaxed);
+    std::fprintf(stderr, "[fps-cap] cap=%s drive=%d Hz (panel max %ld)\n",
+                 macapk::fpscap::CapLabel(cap).c_str(), hz, scr ? (long)scr.maximumFramesPerSecond : 0L);
+    std::fflush(stderr);
+}
+- (BOOL)validateMenuItem:(NSMenuItem*)item {
+    if ([item action] == @selector(macapkSetFpsCap:))
+        [item setState:((int)[item tag] == [self currentCap]) ? NSControlStateValueOn : NSControlStateValueOff];
+    else if ([item action] == @selector(macapkToggleFpsHud:))
+        [item setState:_hud ? NSControlStateValueOn : NSControlStateValueOff];
+    return YES;
+}
+- (void)macapkToggleFpsHud:(id)sender {
+    if (_hud) {
+        [_timer invalidate];
+        _timer = nil;
+        if (macapk::g_placeholder_window) [macapk::g_placeholder_window removeChildWindow:_hud];
+        [_hud orderOut:nil];
+        [_hud release];
+        _hud = nil;
+        _label = nil;
+        return;
+    }
+    if (!macapk::g_placeholder_window) return;
+    _hud = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 96, 40)
+                                      styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
+                                        backing:NSBackingStoreBuffered
+                                          defer:NO];
+    [_hud setReleasedWhenClosed:NO];
+    [_hud setOpaque:NO];
+    [_hud setHasShadow:NO];
+    [_hud setIgnoresMouseEvents:YES];
+    [_hud setBackgroundColor:[NSColor colorWithWhite:0.0 alpha:0.55]];
+    [[_hud contentView] setWantsLayer:YES];
+    [[_hud contentView] layer].cornerRadius = 8.0;
+    _label = [[NSTextField alloc] initWithFrame:NSMakeRect(6, 2, 84, 36)];
+    [_label setBezeled:NO];
+    [_label setDrawsBackground:NO];
+    [_label setEditable:NO];
+    [_label setSelectable:NO];
+    [_label setAlignment:NSTextAlignmentRight];
+    [_label setFont:[NSFont monospacedDigitSystemFontOfSize:13.0 weight:NSFontWeightSemibold]];
+    [[_hud contentView] addSubview:_label];
+    [_label release];
+    [macapk::g_placeholder_window addChildWindow:_hud ordered:NSWindowAbove];
+    _win = macapk::fpscap::FpsWindow();
+    _fps = -1.0;
+    [self hudTick:nil];
+    _timer = [NSTimer scheduledTimerWithTimeInterval:0.5 target:self selector:@selector(hudTick:)
+                                            userInfo:nil repeats:YES];
+}
+- (void)hudTick:(NSTimer*)t {
+    if (!_hud || !macapk::g_placeholder_window) return;
+    uint64_t total = 0;
+    double frame_ms = 0.0;
+    for (int i = 0; i < macapk::frame_stats::kSourceCount; ++i) {
+        const macapk::frame_stats::Snapshot s = macapk::frame_stats::Get((macapk::frame_stats::Source)i);
+        total += s.count;
+    }
+    const uint64_t now_ns = (uint64_t)(CACurrentMediaTime() * 1e9);
+    const double fps = _win.Sample(total, now_ns);
+    if (fps >= 0.0) _fps = fps;
+    frame_ms = _fps > 0.0 ? 1000.0 / _fps : 0.0;
+    const int cap = [self currentCap];
+    const int target = cap < 0 ? macapk::MacapkMaxFps() : (cap == 0 ? 0 : cap);
+    const int sev = macapk::fpscap::HudSeverity(_fps, target);
+    NSColor* col = sev == 0 ? [NSColor systemGreenColor] : (sev == 1 ? [NSColor systemOrangeColor] : [NSColor systemRedColor]);
+    [_label setTextColor:col];
+    [_label setStringValue:[NSString stringWithUTF8String:macapk::fpscap::HudText(_fps, frame_ms).c_str()]];
+    NSRect pf = [macapk::g_placeholder_window frame];
+    [_hud setFrameOrigin:NSMakePoint(NSMaxX(pf) - 96 - 8, NSMaxY(pf) - 40 - 40)];
+    if (fps >= 0.0) {
+        std::fprintf(stderr, "[fps-hud] fps=%.1f cap=%s\n", fps,
+                     cap < 0 ? "default" : macapk::fpscap::CapLabel(cap).c_str());
+        std::fflush(stderr);
+    }
+}
+@end
+namespace macapk {
+static MacApkFpsTarget* g_fps_target = nil;
+
+static void install_fps_cap_menu(NSMenu* mainMenu) {
+    NSMenuItem* viewItem = [mainMenu itemWithTitle:@"View"];
+    NSMenu* viewMenu = [viewItem submenu];
+    if (!viewMenu) return;
+    if (!g_fps_target) g_fps_target = [[MacApkFpsTarget alloc] init];
+    [viewMenu addItem:[NSMenuItem separatorItem]];
+    NSMenuItem* hud = [[NSMenuItem alloc] initWithTitle:@"FPS HUD"
+                                                 action:@selector(macapkToggleFpsHud:)
+                                          keyEquivalent:@"f"];
+    [hud setKeyEquivalentModifierMask:NSEventModifierFlagCommand | NSEventModifierFlagOption];
+    [hud setTarget:g_fps_target];
+    [viewMenu addItem:hud];
+    [hud release];
+    NSMenuItem* capItem = [[NSMenuItem alloc] initWithTitle:@"Frame Rate Limit" action:nil keyEquivalent:@""];
+    NSMenu* capMenu = [[NSMenu alloc] initWithTitle:@"Frame Rate Limit"];
+    for (int i = 0; i < fpscap::kCapCount; ++i) {
+        const int cap = fpscap::kCaps[i];
+        NSMenuItem* it = [[NSMenuItem alloc]
+            initWithTitle:[NSString stringWithUTF8String:fpscap::CapLabel(cap).c_str()]
+                   action:@selector(macapkSetFpsCap:) keyEquivalent:@""];
+        [it setTag:cap];
+        [it setTarget:g_fps_target];
+        [capMenu addItem:it];
+        [it release];
+    }
+    [capItem setSubmenu:capMenu];
+    [capMenu release];
+    [viewMenu addItem:capItem];
+    [capItem release];
+    const int initial = fpscap::ParseCap(std::getenv("MACAPK_FPS_CAP"));
+    if (initial >= 0) g_user_fps_cap.store(initial, std::memory_order_relaxed);
+}
+
 static void install_menu_bar(NSString* appTitle) {
     NSMenu* mainMenu = [[NSMenu alloc] init];
 
@@ -10751,6 +10899,7 @@ static void install_menu_bar(NSString* appTitle) {
     // The Camera menu is added later, by the first camera the app opens.
     macapk_screencam_set_menu_handler(&macapk_camera_menu_handler);
     install_recording_item(mainMenu, appTitle);
+    install_fps_cap_menu(mainMenu);
 }
 
 static void recenter_placeholder_next_cycle() {
