@@ -19,6 +19,17 @@ for f in "$src/screen_recorder.mm" "$here/../../include/macapk/screen_recorder.h
   fi
 done
 
+# Screenshot and recording share one capture request channel: while a recording
+# runs, View > Screenshot is disabled and refuses; Start refuses while one is pending.
+bridge="$src/cocoa_bridge.mm"
+grep -q 'g_screenshot_pending' "$bridge" || { echo "FAIL: no screenshot-pending flag"; exit 1; }
+grep -q 'return !g_screenshot_pending && !macapk_recording_active();' "$bridge" || {
+  echo "FAIL: View > Screenshot is not disabled while recording"; exit 1; }
+grep -q 'if (macapk_recording_active()) {' "$bridge" || {
+  echo "FAIL: screenshot action does not refuse during a recording"; exit 1; }
+grep -q 'if (g_screenshot_pending) {' "$bridge" || {
+  echo "FAIL: recording start does not refuse during a screenshot"; exit 1; }
+
 mkdir -p /tmp/w13t
 out="$(mktemp -d /tmp/w13t/rec.XXXX)"
 clang++ -std=c++17 -fobjc-arc -Wall -Wextra -Werror -Wno-unused-parameter -Wno-deprecated-declarations \

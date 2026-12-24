@@ -6,9 +6,13 @@
 #include "macapk/screen_recorder.h"
 #include "macapk/screenshot_save.h"
 
+#include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <thread>
 #include <vector>
+#import <ImageIO/ImageIO.h>
 
 static CGImageRef MakeFrame(size_t w, size_t h, int n) {
     std::vector<uint8_t> px(w * h * 4);
@@ -38,6 +42,17 @@ static CGImageRef MakeFrame(size_t w, size_t h, int n) {
             return 1;                                  \
         }                                              \
     } while (0)
+
+static bool WritePng(CGImageRef img, const std::string& path) {
+    NSURL* url = [NSURL fileURLWithPath:@(path.c_str())];
+    CGImageDestinationRef d = CGImageDestinationCreateWithURL(
+        (__bridge CFURLRef)url, CFSTR("public.png"), 1, nullptr);
+    if (!d) return false;
+    CGImageDestinationAddImage(d, img, nullptr);
+    const bool ok = CGImageDestinationFinalize(d);
+    CFRelease(d);
+    return ok;
+}
 
 int main(int argc, char** argv) {
     @autoreleasepool {
@@ -102,6 +117,52 @@ int main(int argc, char** argv) {
         CHECK(e.Open(empty, 64, 64), "open empty");
         CHECK(!e.Finish(0.0), "finish with no frames must fail");
         CHECK(!macapk::shot::FileExists(empty), "no partial file");
+
+        // A session that ends itself (repeated write failures) keeps its saved
+        // file, and a later Stop reports that path instead of "nothing saved".
+        const std::string tmp = dir + "/selfend";
+        CHECK(macapk::shot::MakeDirs(tmp), "mkdir selfend");
+        const int pid = 424242;
+        CGImageRef frame = MakeFrame(160, 120, 1);
+        const std::string png = tmp + "/frame.png";
+        CHECK(WritePng(frame, png), "write frame png");
+        CGImageRelease(frame);
+        std::atomic<bool> stopResponder{false};
+        std::thread responder([&] {
+            while (!stopResponder.load()) {
+                if (macapk::shot::FileExists(macapk::shot::RequestPath(tmp, pid))) {
+                    ::unlink(macapk::shot::RequestPath(tmp, pid).c_str());
+                    NSData* d = [NSData dataWithContentsOfFile:@(png.c_str())];
+                    [d writeToFile:@(macapk::shot::SourcePath(tmp, pid, "composite").c_str())
+                        atomically:YES];
+                    FILE* f = std::fopen(macapk::shot::DonePath(tmp, pid).c_str(), "w");
+                    if (f) std::fclose(f);
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+        });
+        std::string reported = "unset";
+        bool ended = false;
+        {
+            macapk::rec::Session sess;
+            sess.FailAppendsAfterForTest(3);
+            CHECK(sess.Start(tmp, pid, tmp + "/out", "SelfEnd", 0.05), "session start");
+            for (int i = 0; i < 1000 && sess.Active(); ++i)
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            ended = !sess.Active();
+            if (ended) {
+                sess.Stop([&](const std::string& p) { reported = p; });
+            }
+            std::string again = "unset";
+            if (ended) sess.Stop([&](const std::string& p) { again = p; });
+            stopResponder = true;
+            responder.join();
+            CHECK(ended, "session did not end itself");
+            CHECK(!reported.empty() && reported != "unset", "Stop after self-end reported nothing");
+            CHECK(macapk::shot::FileExists(reported), "reported path missing: %s", reported.c_str());
+            CHECK(again.empty(), "saved path must be reported once, got %s", again.c_str());
+        }
+        std::printf("self-ended session reports %s\n", reported.c_str());
     }
     return 0;
 }

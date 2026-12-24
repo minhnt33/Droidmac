@@ -15,6 +15,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <mutex>
 #include <thread>
 
 namespace macapk {
@@ -229,6 +230,11 @@ struct Session::Impl {
     std::atomic<bool> running{false};
     std::atomic<bool> stop{false};
     std::function<void(const std::string&)> done;
+    // Guards done/lastSaved against the worker finishing while Stop() runs.
+    std::mutex m;
+    // Path of a session that ended itself, kept until the next Stop() reports it.
+    std::string lastSaved;
+    std::atomic<int> appendLimit{-1};
 };
 
 Session::Session() : impl_(new Impl) {}
@@ -246,6 +252,11 @@ bool Session::Start(const std::string& tmpdir, int pid, const std::string& dir,
     if (s->worker.joinable()) s->worker.join();
     const std::string path = UniquePath(dir, appName, std::time(nullptr));
     if (path.empty() || !(intervalSeconds > 0.0)) return false;
+    {
+        std::lock_guard<std::mutex> lock(s->m);
+        s->lastSaved.clear();
+        s->done = nullptr;
+    }
     s->stop = false;
     s->running = true;
     s->worker = std::thread([s, tmpdir, pid, path, intervalSeconds] {
@@ -262,6 +273,7 @@ bool Session::Start(const std::string& tmpdir, int pid, const std::string& dir,
         Writer writer;
         CGImageRef held = nullptr;
         int failures = 0;
+        int appended = 0;
         while (!s->stop.load() && failures < 5) {
             const auto tick = Clock::now();
             std::string src;
@@ -282,8 +294,10 @@ bool Session::Start(const std::string& tmpdir, int pid, const std::string& dir,
                 if (!writer.IsOpen() &&
                     !writer.Open(path, CGImageGetWidth(held), CGImageGetHeight(held))) {
                     ++failures;
-                } else if (writer.Append(held, since(Clock::now()))) {
+                } else if ((s->appendLimit.load() < 0 || appended < s->appendLimit.load()) &&
+                           writer.Append(held, since(Clock::now()))) {
                     failures = 0;
+                    ++appended;
                 } else {
                     ++failures;
                 }
@@ -295,21 +309,34 @@ bool Session::Start(const std::string& tmpdir, int pid, const std::string& dir,
         std::string saved;
         if (writer.IsOpen() && writer.Finish(intervalSeconds)) saved = path;
         ::unlink(shot::RequestPath(tmpdir, pid).c_str());
-        std::function<void(const std::string&)> cb = std::move(s->done);
-        s->running = false;
+        std::function<void(const std::string&)> cb;
+        {
+            std::lock_guard<std::mutex> lock(s->m);
+            cb = std::move(s->done);
+            s->done = nullptr;
+            if (!cb) s->lastSaved = saved;
+            s->running = false;
+        }
         if (cb) cb(saved);
     });
     return true;
 }
 
 void Session::Stop(std::function<void(const std::string&)> done) {
-    if (!impl_->running.load()) {
-        if (done) done(std::string());
-        return;
+    std::string saved;
+    {
+        std::lock_guard<std::mutex> lock(impl_->m);
+        if (impl_->running.load()) {
+            impl_->done = std::move(done);
+            impl_->stop = true;
+            return;
+        }
+        saved.swap(impl_->lastSaved);
     }
-    impl_->done = std::move(done);
-    impl_->stop = true;
+    if (done) done(saved);
 }
+
+void Session::FailAppendsAfterForTest(int frames) { impl_->appendLimit = frames; }
 
 }  // namespace rec
 }  // namespace macapk

@@ -76,8 +76,14 @@ public:
     bool Active() const;
 
     // Ends the recording. `done` runs on the worker thread with the saved path, or
-    // an empty string when no frame was ever captured. Returns at once.
+    // an empty string when no frame was ever captured. Returns at once. When the
+    // session already ended itself (repeated write failures), `done` runs at once
+    // with the path it saved, once; later calls get an empty string.
     void Stop(std::function<void(const std::string& savedPath)> done);
+
+    // Test seam: after `frames` appended frames every further Append counts as a
+    // failure, so the session ends itself. Negative (default) disables it.
+    void FailAppendsAfterForTest(int frames);
 
 private:
     struct Impl;

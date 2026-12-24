@@ -69,6 +69,14 @@ Intervals above 1 s are idle pauses and are counted in `idle_gaps`, not in avg/m
   forwards to `macapk_frame_stats_note(Skia)`. With no runtime loaded (bare-JVM pixel
   check) `dlsym` finds nothing and the call is a no-op.
 
+## Known over-count
+
+- Vulkan counts drawable acquires (`macapk_bounded_nextDrawable`), not presents. An acquire
+  that is never presented still increments the row, so a frame the app abandons inflates it.
+- Skia counts at the GPU readback (`GpuTarget.read`), so an offscreen readback that never
+  reaches the window (for example a bitmap snapshot) also increments the row.
+- Treat both rows as an upper bound on presented frames, not an exact count.
+
 ## Other presenters (not separate counter rows)
 
 - `CocoaPresentBitmapFrom` (`cocoa_bridge.mm:7979`) uploads Java-canvas ARGB pixels to a

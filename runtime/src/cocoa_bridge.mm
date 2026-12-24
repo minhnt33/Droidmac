@@ -10098,6 +10098,10 @@ static void macapk_host_aim_toggle(void);   // P3-CONTROLS-AIM
 // View > Start/Stop Recording (screen_recorder.h). Same self-capture frames as
 // Screenshot, encoded to H.264 in ~/Pictures/Droidmac; never Screen Recording.
 #include "macapk/screen_recorder.h"
+// Screenshot and recording share one capture request channel
+// (/tmp/macapk_capture_req_<pid> + .done), so they never run at the same time.
+static BOOL g_screenshot_pending = NO;   // main thread only
+static BOOL macapk_recording_active();
 @interface MacApkRecordingTarget : NSObject <NSMenuItemValidation> {
     NSString* _appTitle;
     macapk::rec::Session* _session;
@@ -10105,6 +10109,7 @@ static void macapk_host_aim_toggle(void);   // P3-CONTROLS-AIM
     BOOL _stopping;
 }
 - (instancetype)initWithAppTitle:(NSString*)title item:(NSMenuItem*)item;
+- (BOOL)isActive;
 @end
 @implementation MacApkRecordingTarget
 - (instancetype)initWithAppTitle:(NSString*)title item:(NSMenuItem*)item {
@@ -10120,10 +10125,10 @@ static void macapk_host_aim_toggle(void);   // P3-CONTROLS-AIM
     [_appTitle release];
     [super dealloc];
 }
-- (void)macapkToggleRecording:(id)sender {
-    (void)sender;
-    if (_stopping) return;
-    if (_session->Active()) {
+- (BOOL)isActive { return _session->Active(); }
+// Ends the recording and reports the saved path. Also runs for a session that
+// ended itself (repeated write failures): Stop() then hands back the file it saved.
+- (void)macapkFinishRecording {
         _stopping = YES;
         [_item setTitle:@"Saving Recording..."];
         _session->Stop([self](const std::string& saved) {
@@ -10141,6 +10146,17 @@ static void macapk_host_aim_toggle(void);   // P3-CONTROLS-AIM
                 if (url) [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[url]];
             });
         });
+}
+- (void)macapkToggleRecording:(id)sender {
+    (void)sender;
+    if (_stopping) return;
+    if (_session->Active() || [[_item title] isEqualToString:@"Stop Recording"]) {
+        [self macapkFinishRecording];
+        return;
+    }
+    if (g_screenshot_pending) {
+        std::fprintf(stderr, "[W] recording: a screenshot is pending\n");
+        NSBeep();
         return;
     }
     const char* home = std::getenv("HOME");
@@ -10155,13 +10171,20 @@ static void macapk_host_aim_toggle(void);   // P3-CONTROLS-AIM
 }
 - (BOOL)validateMenuItem:(NSMenuItem*)item {
     if ([item action] == @selector(macapkToggleRecording:)) {
-        if (!_stopping && !_session->Active()) [item setTitle:@"Start Recording"];
+        if (!_stopping && !_session->Active()) {
+            if ([[item title] isEqualToString:@"Stop Recording"]) {
+                [self macapkFinishRecording];
+            } else {
+                [item setTitle:@"Start Recording"];
+            }
+        }
         return !_stopping;
     }
     return YES;
 }
 @end
 static MacApkRecordingTarget* g_recording_target = nil;
+static BOOL macapk_recording_active() { return g_recording_target && [g_recording_target isActive]; }
 
 // Adds the recording item to the View menu once the menu bar is built.
 static void install_recording_item(NSMenu* mainMenu, NSString* appTitle) {
@@ -10237,7 +10260,6 @@ static NSMenuItem* g_camera_menu_item = nil;   // main thread only; set once the
 @end
 @implementation MacApkScreenshotTarget {
     NSString* _appTitle;
-    BOOL _pending;
     NSTimeInterval _deadline;
 }
 - (instancetype)initWithAppTitle:(NSString*)title {
@@ -10246,14 +10268,19 @@ static NSMenuItem* g_camera_menu_item = nil;   // main thread only; set once the
 }
 - (void)macapkScreenshot:(id)sender {
     (void)sender;
-    if (_pending) return;
+    if (g_screenshot_pending) return;
+    if (macapk_recording_active()) {
+        std::fprintf(stderr, "[W] screenshot: a recording is running\n");
+        NSBeep();
+        return;
+    }
     const int pid = (int)getpid();
     if (!macapk::shot::RequestCapture("/tmp", pid)) {
         std::fprintf(stderr, "[W] screenshot: cannot create the capture request\n");
         NSBeep();
         return;
     }
-    _pending = YES;
+    g_screenshot_pending = YES;
     _deadline = CACurrentMediaTime() + 6.0;
     [self macapkPoll];
 }
@@ -10267,7 +10294,7 @@ static NSMenuItem* g_camera_menu_item = nil;   // main thread only; set once the
                        dispatch_get_main_queue(), ^{ [self macapkPoll]; });
         return;
     }
-    _pending = NO;
+    g_screenshot_pending = NO;
     const std::string src = macapk::shot::PickSource("/tmp", pid);
     const char* home = std::getenv("HOME");
     std::string saved;
@@ -10285,7 +10312,7 @@ static NSMenuItem* g_camera_menu_item = nil;   // main thread only; set once the
     if (url) [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[url]];
 }
 - (BOOL)validateMenuItem:(NSMenuItem*)item {
-    if ([item action] == @selector(macapkScreenshot:)) return !_pending;
+    if ([item action] == @selector(macapkScreenshot:)) return !g_screenshot_pending && !macapk_recording_active();
     return YES;
 }
 @end
