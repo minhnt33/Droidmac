@@ -14,21 +14,37 @@ staged runtime), ad-hoc re-signed copy only; temp `HOME`/`CFFIXED_USER_HOME`,
 `macapk-installhelper`. The app's stdout/stderr was the log. Cleanup: SIGTERM to
 processes under the temp tree, `lsregister -u`, temp tree removed.
 
-Evidence: `docs/legacy-regression-2f/masterduel-legacy-run.txt` (filtered log,
-first 80 lines without ANR/class-load noise) and
+Evidence: `docs/legacy-regression-2f/masterduel-legacy-run.txt` (filtered log: the first 80
+lines without ANR/class-load noise, then lines 82-89 appended from the surviving
+full log with private paths scrubbed) and
 `docs/legacy-regression-2f/masterduel-legacy-language-screen.png`
 (`screencapture -l <window id>` of the running window, no new TCC grant asked).
 
 ## Verdict
 
-The tripwire blocker is gone: `[x18] variant=legacy have_api=0 survives=1
-pid=83030`, no `TRIPWIRE` line, `UnityMain` looper started, `ViewCanvasDriver:
-surfaceChanged 5120x2774`, and Master Duel reached and rendered its first
-in-app screen ("Language / Selected Language: English / OK") after ~4 minutes
-including first-run dex conversion. `no renderer resolved yet (rndrr=null)`
-did not appear in this run (0 hits), so there is nothing to compare against
-modern. No sdk-12 linked-on-or-after difference was observed, so no source
-change was made.
+Grounded only in the committed transcript (line numbers are lines of
+`masterduel-legacy-run.txt`) and the PNG:
+
+- Line 58: `[x18] variant=legacy have_api=0 survives=1 pid=83030`. The first 80
+  lines contain no `TRIPWIRE`. Lines 82-89 are excerpts appended from the
+  surviving full log (`/tmp/p2reg-full.log`, 10677 lines, prefixed with their
+  full-log line numbers); that full log also has 0 `TRIPWIRE` hits.
+- The run continued past the x18 line to a rendered in-app screen
+  ("Language / Selected Language: English / OK", the PNG, ~4 minutes including
+  first-run dex conversion). A TRIPWIRE abort would have prevented that.
+- Line 83: `loop() START (unified) on thread=UnityMain`. Line 84: `loadClass(org.fmod.FmodAndroidAudioManager`.
+  Lines 85-86: `ViewCanvasDriver: surfaceChanged 5120x2774` and `SurfaceView: overlay driver registered 5120x2774`.
+- Lines 87-89: `macapkDrawFrame skip #N: no renderer resolved yet (rndrr=null m=null)`
+  appears in the full log 8 times (up to `skip #3000`, last at full-log line
+  10664). An earlier draft of this doc said 0 hits; that was wrong. Whether
+  this also happens on modern was not compared, and why it persists while the
+  PNG shows a rendered screen is unexplained. Open.
+
+No sdk-12 linked-on-or-after difference was observed, so no source change was
+made.
+
+Summary: pass = row 10 only (first frame, PNG). Rows 1-9 are NEEDS YOU, with
+steps below. AC-20 stays open; the AC-17 broker check stays open.
 
 ## Checklist
 
@@ -40,13 +56,13 @@ change was made.
 | 4 | Camera permission prompt | NEEDS YOU | `CameraBridge: registered 30 methods` loads. Steps: run an app that opens the camera, click Allow, confirm preview and that the prompt names the app. TCC untouched. |
 | 5 | Microphone permission prompt | NEEDS YOU | `AudioInputBridge: registered 10 methods` loads. Steps: run an app that records, click Allow, confirm level or recording. TCC untouched. |
 | 6 | Gamepad | NEEDS YOU | No controller attached. Steps: pair a controller, launch an app, confirm button and stick events and a `gamepad:` connect line. |
-| 7 | Audio output | pass (path open, audible level not measured) | `NativeAudio: registered 43 methods`; FMOD (`org.fmod.FmodAndroidAudioManager`) loaded; `sample` of pid 83030 shows a live `com.apple.audio.IOThread.client` in `HALC_ProxyIOContext::IOWorkLoop`, i.e. an open CoreAudio output stream. Not confirmed audible (locked screen, no capture). |
+| 7 | Audio output | NEEDS YOU (path open, audibility unmeasured) | Line 48 `NativeAudio: registered 43 methods`; line 84 FMOD `org.fmod.FmodAndroidAudioManager` class load. A `sample` of pid 83030 showing `HALC_ProxyIOContext::IOWorkLoop` was observed during the run, not preserved in the committed transcript. Not confirmed audible (locked screen, no capture). Steps: unlocked, launch an app that plays sound, confirm audible output and level. |
 | 8 | Video playback | NEEDS YOU: no test apk available | `NativeMedia: registered 17 methods` and VideoToolbox methods load. Needs an apk that plays a video (Master Duel plays none before login). |
 | 9 | Rotate (orientation change) | NEEDS YOU | Cmd+R is the View > Rotate item (`cocoa_bridge.mm` around 10325); the locked screen has no menu bar to drive it. Steps: unlocked, press Cmd+R, confirm the window transposes and the log shows the resize and orientation line. |
-| 10 | First frame renders on legacy (added) | pass | `masterduel-legacy-language-screen.png`; log `Mac.apk.ViewCanvasDriver: surfaceChanged 5120x2774` and `Mac.apk.SurfaceView: overlay driver registered 5120x2774`. |
+| 10 | First frame renders on legacy (added) | pass | `masterduel-legacy-language-screen.png`; log lines 85-86 `Mac.apk.ViewCanvasDriver: surfaceChanged 5120x2774` and `Mac.apk.SurfaceView: overlay driver registered 5120x2774`. |
 
 Rows 1, 2, 4, 5, 6, 9 need a person and an unlocked screen; rows 3 and 8 also
-need a different apk. Row 7 is a pass on path evidence only.
+need a different apk. Row 7 has path evidence only, so it is not a pass.
 
 ## Static audit for sdk-12 linked-on-or-after differences (no run evidence)
 
@@ -63,9 +79,11 @@ overlay or a window that fails to come forward on legacy, set
 
 NOT CLOSED, unchanged. `docs/broker-x18.md` verdict is STAMP. Only one `[x18]
 variant=` line appeared in the whole run (app pid 83030). No service-host
-(broker) pid started: Master Duel's GMS calls resolved in-process
-(`ServiceRegistry: implicit ... MeasurementBrokerService`, GmsClient
-"unable to connect"). Closing it needs an app that makes `SystemServer.launch`
+(broker) pid started in the full log (the committed transcript only has line
+58). Master Duel's GMS calls appeared to resolve in-process (`ServiceRegistry:
+implicit ... MeasurementBrokerService`, GmsClient "unable to connect"); those
+lines were observed in the full log, not preserved in the committed
+transcript. Closing it needs an app that makes `SystemServer.launch`
 start the broker, or `--gms signin-window` (auth, not run), then
 `grep '\[x18\] variant=' ` showing a line per service-host pid.
 

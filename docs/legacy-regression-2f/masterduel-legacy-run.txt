@@ -78,3 +78,12 @@
 [I] Mac.apk.PresentedSdk: presenting API 36 (Android 16), explicit=true, source=MACAPK_SDK_FROM_TARGET(targetSdk=36) [default=29 clamp=29..36]
 [I] Mac.apk.Manifest: parsed BINARY AndroidManifest.xml from apk (27392 bytes)
 [I] Mac.apk.Manifest: package=jp.konami.masterduel version=2.9.0 application= appComponentFactory=androidx.core.app.CoreComponentFactory launchable=jp.konami.masterduel.plugins.YgomdMainActivity minSdk=32 targetSdk=36 versionCode=94 meta-data entries=25 providers=2 services=12 uses-permission=17 permission=2 permission-group=0 uses-feature=8 activities=10 receivers=5 queries-package=2
+
+# --- appended from the surviving full log (/tmp/p2reg-full.log, 10677 lines); full-log line numbers prefixed; paths scrubbed ---
+4071:[I] Looper: loop() START (unified) on thread=UnityMain nativeLooper=0x6000025df0c0
+4560:[I] Mac.apk.AppCl: loadClass(org.fmod.FmodAndroidAudioManager, resolve=false)
+4789:[I] Mac.apk.ViewCanvasDriver: surfaceChanged 5120x2774 [owner=true tid=18]
+4790:[I] Mac.apk.SurfaceView: overlay driver registered 5120x2774
+5652:[I] Mac.apk.SurfaceView: macapkDrawFrame skip #1: no renderer resolved yet (rndrr=null m=null)
+5837:[I] Mac.apk.SurfaceView: macapkDrawFrame skip #60: no renderer resolved yet (rndrr=null m=null)
+6642:[I] Mac.apk.SurfaceView: macapkDrawFrame skip #300: no renderer resolved yet (rndrr=null m=null)
