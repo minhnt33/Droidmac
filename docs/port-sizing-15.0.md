@@ -114,9 +114,9 @@ The saved `runtime.log` contains 79 source results: 71 passed and 8 returned err
 | `translator/src/media_ndk.cpp` | pass |
 | `translator/src/pairip_minikin_graph.cpp` | pass |
 
-## Flag gaps not yet checked
+## Flag-gap baseline failures
 
-These four failed because the baseline command omitted required build flags/includes; they remain unmeasured for availability until checked with those inputs:
+These four failed in the original sizing run because its command omitted required build flags/includes. Their corrected results are recorded below:
 
 - `runtime/src/cocoa_bridge.mm` and `runtime/src/native_methods.cpp`: enable ANGLE with `-DMACAPK_HAS_ANGLE=1` and add the ANGLE include path.
 - `runtime/src/video_vp8_decode.mm` and `runtime/src/video_vp9_decode.mm`: add the libvpx include path.
@@ -126,4 +126,33 @@ The other baseline errors (`bluetooth_peripheral_bridge.mm`, `gamecontroller_bri
 ## Follow-ups
 
 - `P1-AVAIL-PHOTOS`: guard/fallback for the macOS 26.0 Photos `contentType` API and repeat the availability check.
-- `P1-AVAIL-GATED`: rerun the four flag-gap files with their real ANGLE/libvpx inputs, fix any availability findings, and append their results.
+- `P1-AVAIL-GATED`: complete; all four flag-gap files pass with their real ANGLE/libvpx inputs (results below).
+
+## Flag-gap files (P1-AVAIL-GATED)
+
+The four baseline failures were rerun with the feature flags and headers used by
+`runtime/CMakeLists.txt`: ANGLE uses `thirdparty/angle-prebuilt/include` with
+`MACAPK_HAS_ANGLE=1`, and libvpx uses `/opt/homebrew/opt/libvpx/include`.
+All four passed without diagnostics. Because there were no availability errors,
+no source guards or fallback behavior were needed.
+
+The exact per-file commands, run from `runtime/`, were:
+
+```sh
+BASE=(-fsyntax-only -mmacosx-version-min=15.0 -Werror=unguarded-availability-new -arch arm64 '-DMACAPK_VERSION_STR="1.0.2404"' -Iinclude -I/opt/homebrew/opt/openjdk@21/include -I/opt/homebrew/opt/openjdk@21/include/darwin -I/opt/homebrew/opt/capstone/include -I/opt/homebrew/opt/libpng/include -Itranslator/include -Itranslator/src/arm32rc)
+xcrun clang "${BASE[@]}" -DMACAPK_HAS_ANGLE=1 -I../thirdparty/angle-prebuilt/include -x objective-c++ -std=c++17 src/cocoa_bridge.mm
+xcrun clang "${BASE[@]}" -DMACAPK_HAS_ANGLE=1 -I../thirdparty/angle-prebuilt/include -x c++ -std=c++17 src/native_methods.cpp
+xcrun clang "${BASE[@]}" -I/opt/homebrew/opt/libvpx/include -x objective-c++ -std=c++17 src/video_vp8_decode.mm
+xcrun clang "${BASE[@]}" -I/opt/homebrew/opt/libvpx/include -x objective-c++ -std=c++17 src/video_vp9_decode.mm
+```
+
+| Source | Before errors | After errors | Availability errors before/after | Guards added |
+| --- | ---: | ---: | ---: | --- |
+| `runtime/src/cocoa_bridge.mm` | 0 | 0 | 0 / 0 | none |
+| `runtime/src/native_methods.cpp` | 0 | 0 | 0 / 0 | none |
+| `runtime/src/video_vp8_decode.mm` | 0 | 0 | 0 / 0 | none |
+| `runtime/src/video_vp9_decode.mm` | 0 | 0 | 0 / 0 | none |
+
+Before counts are from the initial corrected flag-gap run; after counts are
+from the post-document-edit verification rerun. The earlier baseline failures
+were missing-flag/include failures.
