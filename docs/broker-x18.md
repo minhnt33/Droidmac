@@ -80,6 +80,37 @@ exec determined x18 preservation, including through a symlink
    caller of `macapk_arm64_load_prelude()` is `__macapk_arm64_native_load_abs`
    (`runtime/translator/src/arm64_native.cpp:15136-15139`).
 
+## Applied (P2-BROKER-APPLY)
+
+No source change was needed: every service-host path already goes through
+the variant mapping, so the STAMP verdict is satisfied by the legacy
+`macapk-runtime` build alone. Verified unchanged:
+
+- `SystemServer.launch` names no runtime path. It runs the installed app's
+  stub, or the `MACAPK_BROKER_RUNTIME` development override
+  (`runtime/java/com/macapk/loader/SystemServer.java:349-365`).
+- The stub resolves its runtime only through `RuntimeInstall.ensureStaged`
+  (`launcher/AppStubMain.swift:802`). `install()` stages the variant selected by
+  `RuntimeInstall.selectedVariant` (`launcher/InstallCore.swift:5582-5608`) under
+  the canonical staged name, copying `macapk-runtime-legacy` over
+  `Resources/macapk-runtime` (`launcher/InstallCore.swift:5537-5544`). The
+  staged path does not end in `-legacy`; its bytes do.
+- The launcher's `--gms` flow takes the runtime from `RuntimeInstall.resolveRuntime`
+  (`launcher/MacApkLauncherApp.swift:1721-1724`, callers at `:2672`, `:6486`,
+  `:6992`), the same staged file. `BundleGenerator` links to `stagedRoot`
+  (`launcher/BundleGenerator.swift:401`).
+- Service hosts enter the same `main` as apps, so the eager probe
+  (`runtime/src/main.cpp:3723-3729`) runs in every host that finds the Bionic
+  shim. `runtime/scripts/build.sh` already ships the `-legacy` runtime
+  (`runtime/scripts/build.sh:481`, `:690-691`) and builds no separate broker
+  binary, so it is unchanged.
+
+Regression test: `debug/broker_apply_test.sh`.
+
+Host gate: on a legacy host, launch with `--gms`, then
+`grep '\[x18\] variant=' ~/Library/Logs/macapk/*`. Expect one eager line per
+service-host pid.
+
 All three loaders return null if the prelude refuses the load. By default,
 a failed x18 capability check stops the load before guest constructors run.
 Setting `MACAPK_ALLOW_UNSAFE_X18` bypasses that refusal
