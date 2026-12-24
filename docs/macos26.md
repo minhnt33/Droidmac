@@ -111,7 +111,7 @@ included at `bionic_shim.cpp:94`, contract test
 ## Reproduce
 
 ```sh
-cd /Users/minhnt/Projects/Droidmac
+cd ~/Projects/Droidmac
 B=build/dist/Droidmac.app/Contents
 vtool -show-build $B/Resources/macapk-runtime
 vtool -show-build $B/bin/macapk-elfexec

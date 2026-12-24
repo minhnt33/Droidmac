@@ -16,8 +16,8 @@
 # (build/dist, /Applications) is never modified.
 #
 # usage: scripts/smoke_variant_flip.sh [--transcript FILE]
-#   SMOKE_APK_A / SMOKE_APK_B  override the two APKs (default: the Smash
-#                              automation APK and the Master Duel xapk on disk)
+#   SMOKE_APK_A / SMOKE_APK_B  required: the two APK/XAPK files to install
+#                              (app A should stay running while B launches)
 #   SMOKE_BUNDLE               source bundle (default build/dist/Droidmac.app)
 #   SMOKE_KEEP=1               keep the temp tree for inspection
 set -uo pipefail
@@ -26,8 +26,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TRANSCRIPT="$ROOT/docs/smoke-flip-15.8.txt"
 if [[ "${1:-}" == "--transcript" ]]; then TRANSCRIPT="${2:?}"; fi
 SRC_BUNDLE="${SMOKE_BUNDLE:-$ROOT/build/dist/Droidmac.app}"
-APK_A="${SMOKE_APK_A:-/Users/minhnt/Projects/smash-fest/.claude/worktrees/oneflow/feature-mitest-device-tests-smash-fest-android/Builds/Automation/SmashSuperMarket-automation.apk}"
-APK_B="${SMOKE_APK_B:-/Users/minhnt/Downloads/Yu-Gi-Oh!+Master+Duel_2.9.0_APKPure.xapk}"
+APK_A="${SMOKE_APK_A:-}"
+APK_B="${SMOKE_APK_B:-}"
 LIVE_SUPPORT="$HOME/Library/Application Support/Droidmac"
 
 T="$(mktemp -d /tmp/smoke-flip.XXXXXX)"
@@ -92,6 +92,7 @@ say ""
   say "FAIL: source bundle missing: $SRC_BUNDLE"
   exit 2
 }
+[[ -n "$APK_A" && -n "$APK_B" ]] || { say "SKIP: set SMOKE_APK_A and SMOKE_APK_B to two APK/XAPK files"; exit 2; }
 for f in "$APK_A" "$APK_B"; do [[ -f "$f" ]] || {
   say "FAIL: apk missing: $f"
   exit 2

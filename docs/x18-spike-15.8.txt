@@ -72,7 +72,7 @@ Load command 11
 + cp raw_ctl26 probe_ctl26
 + codesign --force --options runtime --sign - --entitlements ent-full.plist probe_ctl26
 probe_ctl26: replacing existing signature
-+ ln -sf /Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_ctl26 link_ctl26
++ ln -sf ~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_ctl26 link_ctl26
 + for v in ctl26 plat15 rs12 rs15
 + echo '=== vtool -show-build raw_plat15'
 === vtool -show-build raw_plat15
@@ -90,7 +90,7 @@ Load command 11
 + cp raw_plat15 probe_plat15
 + codesign --force --options runtime --sign - --entitlements ent-full.plist probe_plat15
 probe_plat15: replacing existing signature
-+ ln -sf /Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_plat15 link_plat15
++ ln -sf ~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_plat15 link_plat15
 + for v in ctl26 plat15 rs12 rs15
 + echo '=== vtool -show-build raw_rs12'
 === vtool -show-build raw_rs12
@@ -106,7 +106,7 @@ Load command 17
 + cp raw_rs12 probe_rs12
 + codesign --force --options runtime --sign - --entitlements ent-full.plist probe_rs12
 probe_rs12: replacing existing signature
-+ ln -sf /Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_rs12 link_rs12
++ ln -sf ~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_rs12 link_rs12
 + for v in ctl26 plat15 rs12 rs15
 + echo '=== vtool -show-build raw_rs15'
 === vtool -show-build raw_rs15
@@ -122,19 +122,19 @@ Load command 17
 + cp raw_rs15 probe_rs15
 + codesign --force --options runtime --sign - --entitlements ent-full.plist probe_rs15
 probe_rs15: replacing existing signature
-+ ln -sf /Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_rs15 link_rs15
++ ln -sf ~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_rs15 link_rs15
 + cp raw_rs12 probe_rs12_nox18
 + codesign --force --options runtime --sign - --entitlements ent-nox18.plist probe_rs12_nox18
 probe_rs12_nox18: replacing existing signature
-+ ln -sf /Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_rs12_nox18 link_rs12_nox18
++ ln -sf ~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_rs12_nox18 link_rs12_nox18
 + cp raw_rs12 probe_rs12_plain
 + codesign --force --sign - probe_rs12_plain
 probe_rs12_plain: replacing existing signature
-+ ln -sf /Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_rs12_plain link_rs12_plain
++ ln -sf ~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_rs12_plain link_rs12_plain
 + cp raw_ctl26 probe_ctl26_nox18
 + codesign --force --options runtime --sign - --entitlements ent-nox18.plist probe_ctl26_nox18
 probe_ctl26_nox18: replacing existing signature
-+ ln -sf /Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_ctl26_nox18 link_ctl26_nox18
++ ln -sf ~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_ctl26_nox18 link_ctl26_nox18
 + for f in probe_*
 + echo '=== probe_ctl26'
 === probe_ctl26
@@ -145,7 +145,7 @@ probe_ctl26_nox18: replacing existing signature
       sdk 26.1
 + codesign -d --entitlements - probe_ctl26
 + grep -E 'x18|allow-jit|Executable|flags'
-Executable=/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_ctl26
+Executable=~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_ctl26
 	[Key] com.apple.security.cs.allow-jit
 	[Key] com.apple.security.custom-x18-abi-toggle
 + codesign -dv probe_ctl26
@@ -162,7 +162,7 @@ Signature=adhoc
       sdk 26.1
 + codesign -d --entitlements - probe_ctl26_nox18
 + grep -E 'x18|allow-jit|Executable|flags'
-Executable=/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_ctl26_nox18
+Executable=~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_ctl26_nox18
 	[Key] com.apple.security.cs.allow-jit
 + codesign -dv probe_ctl26_nox18
 + grep -E 'flags|Signature'
@@ -178,7 +178,7 @@ Signature=adhoc
       sdk 12.0
 + codesign -d --entitlements - probe_plat15
 + grep -E 'x18|allow-jit|Executable|flags'
-Executable=/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_plat15
+Executable=~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_plat15
 	[Key] com.apple.security.cs.allow-jit
 	[Key] com.apple.security.custom-x18-abi-toggle
 + codesign -dv probe_plat15
@@ -195,7 +195,7 @@ Signature=adhoc
       sdk 12.0
 + codesign -d --entitlements - probe_rs12
 + grep -E 'x18|allow-jit|Executable|flags'
-Executable=/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_rs12
+Executable=~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_rs12
 	[Key] com.apple.security.cs.allow-jit
 	[Key] com.apple.security.custom-x18-abi-toggle
 + codesign -dv probe_rs12
@@ -212,7 +212,7 @@ Signature=adhoc
       sdk 12.0
 + codesign -d --entitlements - probe_rs12_nox18
 + grep -E 'x18|allow-jit|Executable|flags'
-Executable=/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_rs12_nox18
+Executable=~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_rs12_nox18
 	[Key] com.apple.security.cs.allow-jit
 + codesign -dv probe_rs12_nox18
 + grep -E 'flags|Signature'
@@ -228,7 +228,7 @@ Signature=adhoc
       sdk 12.0
 + codesign -d --entitlements - probe_rs12_plain
 + grep -E 'x18|allow-jit|Executable|flags'
-Executable=/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_rs12_plain
+Executable=~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_rs12_plain
 + codesign -dv probe_rs12_plain
 + grep -E 'flags|Signature'
 CodeDirectory v=20400 size=498 flags=0x2(adhoc) hashes=9+2 location=embedded
@@ -243,7 +243,7 @@ Signature=adhoc
       sdk 12.0
 + grep -E 'x18|allow-jit|Executable|flags'
 + codesign -d --entitlements - probe_rs15
-Executable=/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_rs15
+Executable=~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_rs15
 	[Key] com.apple.security.cs.allow-jit
 	[Key] com.apple.security.custom-x18-abi-toggle
 + grep -E 'flags|Signature'
@@ -253,7 +253,7 @@ Signature=adhoc
 ##### SHORT RUNS (8 rounds each)
 --- variant=ctl26 round=1
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 11/160 bit48_end=0
 RESULT b_threads20 197/3200 bit48_end=0
 RESULT c1_sigusr1_raise 0/200 bit48_end=1
@@ -268,7 +268,7 @@ RESULT e_exec_via_symlink 10/160 bit48_end=0
 EXIT=0
 --- variant=ctl26 round=2
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 8/160 bit48_end=0
 RESULT b_threads20 201/3200 bit48_end=0
 RESULT c1_sigusr1_raise 0/200 bit48_end=1
@@ -283,7 +283,7 @@ RESULT e_exec_via_symlink 10/160 bit48_end=0
 EXIT=0
 --- variant=ctl26 round=3
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 12/160 bit48_end=0
 RESULT b_threads20 244/3200 bit48_end=0
 RESULT c1_sigusr1_raise 0/200 bit48_end=1
@@ -298,7 +298,7 @@ RESULT e_exec_via_symlink 12/160 bit48_end=0
 EXIT=0
 --- variant=ctl26 round=4
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 10/160 bit48_end=0
 RESULT b_threads20 221/3200 bit48_end=0
 RESULT c1_sigusr1_raise 0/200 bit48_end=1
@@ -313,7 +313,7 @@ RESULT e_exec_via_symlink 8/160 bit48_end=0
 EXIT=0
 --- variant=ctl26 round=5
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 14/160 bit48_end=0
 RESULT b_threads20 221/3200 bit48_end=0
 RESULT c1_sigusr1_raise 0/200 bit48_end=1
@@ -328,7 +328,7 @@ RESULT e_exec_via_symlink 11/160 bit48_end=0
 EXIT=0
 --- variant=ctl26 round=6
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 11/160 bit48_end=0
 RESULT b_threads20 209/3200 bit48_end=0
 RESULT c1_sigusr1_raise 0/200 bit48_end=1
@@ -343,7 +343,7 @@ RESULT e_exec_via_symlink 14/160 bit48_end=0
 EXIT=0
 --- variant=ctl26 round=7
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 15/160 bit48_end=0
 RESULT b_threads20 202/3200 bit48_end=0
 RESULT c1_sigusr1_raise 0/200 bit48_end=1
@@ -358,7 +358,7 @@ RESULT e_exec_via_symlink 7/160 bit48_end=0
 EXIT=0
 --- variant=ctl26 round=8
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 13/160 bit48_end=0
 RESULT b_threads20 213/3200 bit48_end=0
 RESULT c1_sigusr1_raise 0/200 bit48_end=1
@@ -373,7 +373,7 @@ RESULT e_exec_via_symlink 9/160 bit48_end=0
 EXIT=0
 --- variant=ctl26_nox18 round=1
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 13/160 bit48_end=0
 RESULT b_threads20 289/3200 bit48_end=0
 RESULT c1_sigusr1_raise 0/200 bit48_end=1
@@ -388,7 +388,7 @@ RESULT e_exec_via_symlink 15/160 bit48_end=0
 EXIT=0
 --- variant=ctl26_nox18 round=2
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 12/160 bit48_end=0
 RESULT b_threads20 271/3200 bit48_end=0
 RESULT c1_sigusr1_raise 0/200 bit48_end=1
@@ -403,7 +403,7 @@ RESULT e_exec_via_symlink 15/160 bit48_end=0
 EXIT=0
 --- variant=ctl26_nox18 round=3
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 11/160 bit48_end=0
 RESULT b_threads20 224/3200 bit48_end=0
 RESULT c1_sigusr1_raise 0/200 bit48_end=1
@@ -418,7 +418,7 @@ RESULT e_exec_via_symlink 17/160 bit48_end=0
 EXIT=0
 --- variant=ctl26_nox18 round=4
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 19/160 bit48_end=0
 RESULT b_threads20 291/3200 bit48_end=0
 RESULT c1_sigusr1_raise 0/200 bit48_end=1
@@ -433,7 +433,7 @@ RESULT e_exec_via_symlink 18/160 bit48_end=0
 EXIT=0
 --- variant=ctl26_nox18 round=5
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 15/160 bit48_end=0
 RESULT b_threads20 232/3200 bit48_end=0
 RESULT c1_sigusr1_raise 0/200 bit48_end=1
@@ -448,7 +448,7 @@ RESULT e_exec_via_symlink 19/160 bit48_end=0
 EXIT=0
 --- variant=ctl26_nox18 round=6
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 14/160 bit48_end=0
 RESULT b_threads20 266/3200 bit48_end=0
 RESULT c1_sigusr1_raise 0/200 bit48_end=1
@@ -463,7 +463,7 @@ RESULT e_exec_via_symlink 11/160 bit48_end=0
 EXIT=0
 --- variant=ctl26_nox18 round=7
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 11/160 bit48_end=0
 RESULT b_threads20 203/3200 bit48_end=0
 RESULT c1_sigusr1_raise 0/200 bit48_end=1
@@ -478,7 +478,7 @@ RESULT e_exec_via_symlink 20/160 bit48_end=0
 EXIT=0
 --- variant=ctl26_nox18 round=8
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 17/160 bit48_end=0
 RESULT b_threads20 274/3200 bit48_end=0
 RESULT c1_sigusr1_raise 0/200 bit48_end=1
@@ -493,7 +493,7 @@ RESULT e_exec_via_symlink 17/160 bit48_end=0
 EXIT=0
 --- variant=plat15 round=1
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -508,7 +508,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=plat15 round=2
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -523,7 +523,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=plat15 round=3
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -538,7 +538,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=plat15 round=4
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -553,7 +553,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=plat15 round=5
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -568,7 +568,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=plat15 round=6
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -583,7 +583,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=plat15 round=7
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -598,7 +598,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=plat15 round=8
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -613,7 +613,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs12 round=1
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -628,7 +628,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs12 round=2
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -643,7 +643,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs12 round=3
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -658,7 +658,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs12 round=4
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -673,7 +673,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs12 round=5
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -688,7 +688,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs12 round=6
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -703,7 +703,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs12 round=7
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -718,7 +718,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs12 round=8
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -733,7 +733,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs15 round=1
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -748,7 +748,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs15 round=2
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -763,7 +763,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs15 round=3
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -778,7 +778,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs15 round=4
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -793,7 +793,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs15 round=5
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -808,7 +808,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs15 round=6
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -823,7 +823,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs15 round=7
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -838,7 +838,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs15 round=8
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -853,7 +853,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs12_nox18 round=1
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -868,7 +868,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs12_nox18 round=2
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -883,7 +883,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs12_nox18 round=3
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -898,7 +898,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs12_nox18 round=4
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -913,7 +913,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs12_nox18 round=5
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -928,7 +928,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs12_nox18 round=6
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -943,7 +943,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs12_nox18 round=7
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -958,7 +958,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs12_nox18 round=8
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -973,7 +973,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs12_plain round=1
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -988,7 +988,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs12_plain round=2
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -1003,7 +1003,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs12_plain round=3
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -1018,7 +1018,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs12_plain round=4
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -1033,7 +1033,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs12_plain round=5
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -1048,7 +1048,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs12_plain round=6
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -1063,7 +1063,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs12_plain round=7
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -1078,7 +1078,7 @@ RESULT e_exec_via_symlink 160/160 bit48_end=0
 EXIT=0
 --- variant=rs12_plain round=8
 INFO have_api=0 bit48_start=0 mode=short
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT a_main_thread 160/160 bit48_end=0
 RESULT b_threads20 3200/3200 bit48_end=0
 RESULT c1_sigusr1_raise 200/200 bit48_end=1
@@ -1094,17 +1094,17 @@ EXIT=0
 ##### SOAK
 --- soak variant=plat15
 INFO have_api=0 bit48_start=0 mode=soak
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT f_soak60s_20threads 4558446976/4558446976 bit48_end=1
 EXIT=0
 --- soak variant=rs12
 INFO have_api=0 bit48_start=0 mode=soak
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT f_soak60s_20threads 4869446608/4869446608 bit48_end=1
 EXIT=0
 --- soak variant=rs15
 INFO have_api=0 bit48_start=0 mode=soak
-INFO dlopen(/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
+INFO dlopen(~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/libstub.dylib)=ok stub_fn(41)=42
 RESULT f_soak60s_20threads 5492022064/5492022064 bit48_end=1
 EXIT=0
 ##### AMFI LOG
@@ -2497,7 +2497,7 @@ com.apple.private.custom-x18-abi
 System Integrity Protection status: enabled.
 amfi: sysctl: unknown oid 'security.mac.amfi.amfi_allow_any_signature'
 probe_ctl26_priv: replacing existing signature
-Executable=/Users/minhnt/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_ctl26_priv
+Executable=~/Projects/claudify/.claude/worktrees/oneflow/feature-droidmac-fork-kksimp-mac-apk-runs/.builds/droidmac-spike/probe_ctl26_priv
 [Dict]
 	[Key] com.apple.private.custom-x18-abi
 	[Value]

@@ -45,17 +45,17 @@ Runtime build tail (`/tmp/p1build-runtime.log`):
 
 ```text
 [build] Done. Output:
-  /Users/minhnt/Projects/Droidmac/runtime/build/bin/macapk-runtime
-  /Users/minhnt/Projects/Droidmac/runtime/build/lib/android-framework.jar
-  /Users/minhnt/Projects/Droidmac/runtime/build/lib/macapk-loader.jar
-  /Users/minhnt/Projects/Droidmac/runtime/build/bin/macapk-translator
-  /Users/minhnt/Projects/Droidmac/runtime/build/build-id.txt
+  ~/Projects/Droidmac/runtime/build/bin/macapk-runtime
+  ~/Projects/Droidmac/runtime/build/lib/android-framework.jar
+  ~/Projects/Droidmac/runtime/build/lib/macapk-loader.jar
+  ~/Projects/Droidmac/runtime/build/bin/macapk-translator
+  ~/Projects/Droidmac/runtime/build/build-id.txt
 ```
 
 ## 3. Dependency discovery (runtime log, lines 337-338)
 
 ```text
--- Mac.apk: ANGLE found at /Users/minhnt/Projects/Droidmac/runtime/../thirdparty/angle-prebuilt (libs /Users/minhnt/Projects/Droidmac/runtime/../thirdparty/angle-prebuilt/lib)
+-- Mac.apk: ANGLE found at ~/Projects/Droidmac/runtime/../thirdparty/angle-prebuilt (libs ~/Projects/Droidmac/runtime/../thirdparty/angle-prebuilt/lib)
 -- Mac.apk: libvpx found at /opt/homebrew/opt/libvpx (static -- VP8/VP9 decode via MediaCodec)
 ```
 
@@ -81,7 +81,7 @@ video_vp8_decode.mm:  -DMACAPK_HAS_ANGLE=1 -DMACAPK_VERSION_STR="1.0.2404" -O2 -
 
 ## 6. Bundle
 
-Bundle: `build/Droidmac.app` (in `/Users/minhnt/Projects/Droidmac`).
+Bundle: `build/Droidmac.app` (in `~/Projects/Droidmac`).
 
 ```text
 plutil -extract LSMinimumSystemVersion raw build/Droidmac.app/Contents/Info.plist  -> 15.0
@@ -96,16 +96,16 @@ Launcher log tail (`/tmp/build_launcher2.log`):
 
 ```text
 [5/5] Setting bundle metadata...
-/Users/minhnt/Projects/Droidmac/build/Droidmac.app: replacing existing signature
+~/Projects/Droidmac/build/Droidmac.app: replacing existing signature
   Sealed (ad-hoc): codesign --verify --deep --strict passes
 
 Self-containment audit: PASS (zero external Mach-O dependencies)
 
-Built: /Users/minhnt/Projects/Droidmac/build/Droidmac.app
+Built: ~/Projects/Droidmac/build/Droidmac.app
 RC=0
 ```
 
-Rebuilt bundle (after the `stage_jre.sh` RPATH fix, `/tmp/build_launcher3.log`): `bash scripts/build_launcher.sh` exited 0, the log reports `Self-containment audit: PASS (zero external Mach-O dependencies)` and `Built: /Users/minhnt/Projects/Droidmac/build/Droidmac.app`. `otool -l build/Droidmac.app/Contents/Resources/jre/lib/libjpeg.8.dylib` now shows a single LC_RPATH, `@loader_path/.` (no `/opt/homebrew`), and `codesign --verify --deep --strict build/Droidmac.app` returns rc 0.
+Rebuilt bundle (after the `stage_jre.sh` RPATH fix, `/tmp/build_launcher3.log`): `bash scripts/build_launcher.sh` exited 0, the log reports `Self-containment audit: PASS (zero external Mach-O dependencies)` and `Built: ~/Projects/Droidmac/build/Droidmac.app`. `otool -l build/Droidmac.app/Contents/Resources/jre/lib/libjpeg.8.dylib` now shows a single LC_RPATH, `@loader_path/.` (no `/opt/homebrew`), and `codesign --verify --deep --strict build/Droidmac.app` returns rc 0.
 
 Extended audit (P1-AUDIT): `bash scripts/audit_bundle_deps.sh build/Droidmac.app` returns rc 0. It inspected 66 Mach-O files and ended `PASS: zero non-system, non-@rpath/@loader_path/@executable_path paths found.` Two negative checks on temporary copies of the bundle (since deleted) both returned rc 1:
 
@@ -146,7 +146,7 @@ Self-containment audit: PASS (zero external Mach-O dependencies)
 Built: /tmp/droidmac-debug/Droidmac.app
 ```
 
-APK: `/Users/minhnt/Projects/draft-showdown/raylib/build/android/DraftShowdown-debug.apk` (local, own build). The runtime payload was staged with `macapk-installhelper runtime-install` (rc 0) and the stub was installed headlessly, both from the debug bundle with `MACAPK_PATHS_DEBUG=1` set:
+APK: `~/Projects/draft-showdown/raylib/build/android/DraftShowdown-debug.apk` (local, own build). The runtime payload was staged with `macapk-installhelper runtime-install` (rc 0) and the stub was installed headlessly, both from the debug bundle with `MACAPK_PATHS_DEBUG=1` set:
 
 ```text
 /tmp/droidmac-debug/Droidmac.app/Contents/bin/macapk-installhelper install --apk <DraftShowdown-debug.apk> --no-ui --json
@@ -158,16 +158,16 @@ Then the stub (`/Applications/Draft-Showdown.app/Contents/MacOS/Draft-Showdown`,
 The three lines:
 
 ```text
-[paths] component=launcher root=/Users/minhnt/Library/Application Support/Droidmac
-[MacApkAppStub] [paths] component=stub root=/Users/minhnt/Library/Application Support/Droidmac/runtime
-[paths] component=java root=/Users/minhnt/Library/Application Support/Droidmac/keybinds
+[paths] component=launcher root=~/Library/Application Support/Droidmac
+[MacApkAppStub] [paths] component=stub root=~/Library/Application Support/Droidmac/runtime
+[paths] component=java root=~/Library/Application Support/Droidmac/keybinds
 ```
 
 Checker:
 
 ```text
 bash debug/paths_root_check.sh /tmp/paths-launcher.log /tmp/paths-stub.log /tmp/paths-java.log
-Droidmac path roots agree: /Users/minhnt/Library/Application Support/Droidmac
+Droidmac path roots agree: ~/Library/Application Support/Droidmac
 rc=0
 ```
 

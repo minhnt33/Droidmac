@@ -3,7 +3,7 @@ date:        2026-12-24T11:05:35Z
 sw_vers:     ProductName:  macOS;ProductVersion:  15.8;BuildVersion:  24H23;
 checkout:    acfff82 (launcher compiled from this tree)
 bundle id:   CONVERTER_ID=59c50d681d7186e4 FRAMEWORK_ID=bb03aa9c3f4dfc20 JAVA_ID=f603d6c9bed9404e JARS_ID=b60f1fd213077d1c NATIVE_ID=09015a9d9c2bb281 
-temp root:   /tmp/smoke-flip.txRAS6  (HOME override; live tree untouched: /Users/minhnt/Library/Application Support/Droidmac)
+temp root:   /tmp/smoke-flip.txRAS6  (HOME override; live tree untouched: ~/Library/Application Support/Droidmac)
 
 -- build: copy bundle, compile installhelper + app stub from HEAD
 build: sidecar logic (staged-variant.json) present in rebuilt helper
