@@ -10,9 +10,9 @@
 #                                            # (won't try to install Xcode CLT
 #                                            # or upgrade macOS itself)
 #
-# Required platform: macOS 15.0+, Apple Silicon. The S0 spike confirmed
-# that on macOS 15.8, guests stamped with an SDK below 13 through vtool
-# preserve x18; see docs/x18-spike-verdict.md. The API
+# Required platform: macOS 15.0+, Apple Silicon. The S0 spike verified
+# x18 preservation (guests stamped with an SDK below 13 through vtool) on
+# macOS 15.8 only; 15.0-15.7 are not yet verified. See docs/x18-spike-verdict.md. The API
 # os_set_custom_x18_abi_enabled() is still used when available.
 #
 # Exit codes:
@@ -49,7 +49,7 @@ section()   { printf "\n%s%s%s\n" "$BOLD" "$1" "$RST"; }
 section "Platform"
 # --------------------------------------------------------------------
 
-# macOS 15.0 is the floor; see docs/x18-spike-verdict.md.
+# macOS 15.0 is the required floor (x18 verified on 15.8 only; see docs/x18-spike-verdict.md).
 if [[ "$(uname -s)" != "Darwin" ]]; then
     printf "%s✗%s This script targets macOS. Detected: %s\n" "$RED" "$RST" "$(uname -s)"
     exit 2

@@ -102,8 +102,8 @@ echo "  Build ID: $BUILD_ID"
 
 echo "[1/5] Compiling launcher Swift sources..."
 
-# Target macOS 15.0, the floor confirmed by the x18 spike on macOS 15.8
-# (docs/x18-spike-verdict.md). It also gates the
+# Target macOS 15.0, the required floor. x18 preservation was verified on
+# macOS 15.8 only (docs/x18-spike-verdict.md); 15.0-15.7 are not yet verified. It also gates the
 # current NSWorkspace.setDefaultApplication(at:toOpen:completionHandler:)
 # used for .apk handler registration, whose LaunchServices C predecessor
 # is API_DEPRECATED and banned here.

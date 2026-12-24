@@ -56,13 +56,14 @@
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <!--
-      macOS 15.0 is the deployment floor. The S0 spike confirmed x18
-      preservation on macOS 15.8 for guests stamped with an SDK below 13
-      through vtool; see docs/x18-spike-verdict.md.
+      macOS 15.0 is the deployment floor. x18 preservation for guests
+      stamped with an SDK below 13 through vtool was verified by the S0 spike
+      on macOS 15.8 only; 15.0-15.7 are not yet verified
+      (docs/x18-spike-verdict.md).
     -->
-    <!-- The floor is 15.0 based on the S0 spike: guests stamped with an
-         SDK below 13 through vtool preserve x18 on macOS 15.8. See
-         docs/x18-spike-verdict.md. The newer API
+    <!-- The 15.0 floor is a product requirement, not a tested result: the S0
+         spike verified x18 preservation (SDK<13 vtool stamp) on macOS 15.8
+         only; 15.0-15.7 are not yet verified. See docs/x18-spike-verdict.md. The newer API
          os_set_custom_x18_abi_enabled() remains used when available and is
          API_AVAILABLE(macos(26.4)). -->
     <key>LSMinimumSystemVersion</key>

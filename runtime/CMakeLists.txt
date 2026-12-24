@@ -4,9 +4,9 @@ project(macapk_runtime LANGUAGES C CXX OBJCXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_OBJCXX_STANDARD 17)
-# macOS 15.0 is the deployment floor. The x18 spike confirmed that on
-# macOS 15.8, guests stamped with an SDK below 13 by vtool preserve x18;
-# see docs/x18-spike-verdict.md. Homebrew libraries may still produce
+# macOS 15.0 is the deployment floor. The x18 spike verified
+# x18 preservation (SDK<13 vtool stamp) on macOS 15.8 only; 15.0-15.7 are
+# not yet verified. See docs/x18-spike-verdict.md. Homebrew libraries may still produce
 # newer-deployment-target link warnings at this floor; those are
 # warnings, not errors, and are expected.
 set(CMAKE_OSX_DEPLOYMENT_TARGET "15.0")
@@ -369,9 +369,9 @@ endforeach()
 # called that branch a "Temporary override for tasks before macOS 13", and
 # keeping a second mechanism behind an option meant two ways to be signed and
 # one of them untested -- exactly the dev-vs-release variance an alpha must not
-# ship. macOS 15.0 is the floor. The S0 spike showed that on macOS 15.8,
-# guests stamped with an SDK below 13 through vtool preserve x18; see
-# docs/x18-spike-verdict.md. The newer public API remains used when available.
+# ship. macOS 15.0 is the floor. The S0 spike verified x18
+# preservation (SDK<13 vtool stamp) on macOS 15.8 only; 15.0-15.7 are
+# not yet verified. See docs/x18-spike-verdict.md. The newer public API remains used when available.
 #
 # We codesign with the entitlements on EVERY build: cmake links ad-hoc and
 # carries none, so this POST_BUILD step is what actually applies them.
