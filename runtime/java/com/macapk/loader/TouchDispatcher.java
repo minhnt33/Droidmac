@@ -1397,6 +1397,8 @@ public final class TouchDispatcher {
         if (v.equals("ptr") && n >= 4) return "ptr";
         if (v.equals("keyev") && n >= 5) return "keyev";
         if (v.equals("mptr") && n >= 4) return "mptr";
+        if (v.equals("mouserel") && n >= 3) return VirtualTouchArbiter.parseMouseRel(p) != null ? "mouserel" : "reject";
+        if (v.equals("pad") && n >= 2) return VirtualTouchArbiter.parsePad(p) != null ? "pad" : "reject";
         return null;
     }
 
@@ -1518,6 +1520,18 @@ public final class TouchDispatcher {
                     NativeLog.w(TAG, "inject-driver: hostscroll found no input view");
                 break;
             }
+            case "mouserel": {
+                // mouserel <dx> <dy>: relative mouse motion, entered above the mapping layer.
+                float[] d = VirtualTouchArbiter.parseMouseRel(p);
+                if (!VirtualTouchArbiter.injectMouseRel(d[0], d[1]))
+                    NativeLog.w(TAG, "inject-driver: mouserel has no mapping listener");
+                break;
+            }
+            case "pad":
+                // pad <name>=<value> ...  e.g. `pad lx=0.5 ly=-1 a=1`
+                if (!VirtualTouchArbiter.injectPad(VirtualTouchArbiter.parsePad(p)))
+                    NativeLog.w(TAG, "inject-driver: pad has no mapping listener");
+                break;
             case "quit":
                 // The three ways a user leaves a Mac app, each on its real
                 // AppKit path (debug/closelat.sh).
