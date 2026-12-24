@@ -585,6 +585,11 @@ if [ -f "$ICON_SRC" ]; then
 else
     echo "  Note: $ICON_SRC not found; no custom app icon bundled."
 fi
+# Droidmac brand icon (prebuilt; supersedes the Mac.apk icon generated above).
+if [ -f "$LAUNCHER_DIR/AppIcon.icns" ]; then
+    cp "$LAUNCHER_DIR/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
+    echo "  Bundled Resources/AppIcon.icns (Droidmac)"
+fi
 
 echo "[5/5] Setting bundle metadata..."
 # PkgInfo file is legacy but some macOS tools still expect it.
