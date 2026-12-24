@@ -233,7 +233,9 @@ while IFS= read -r src; do
     fi
     name="$(basename "$src")"
     cp -f "$src" "$JRE_LIB/$name"
-    codesign --remove-signature "$JRE_LIB/$name" 2>/dev/null || true
+    # No `codesign --remove-signature` first: on Xcode 26 / SDK 26.x it leaves
+    # __LINKEDIT in a layout install_name_tool rejects. Editing the signed copy only
+    # warns; Pass 2 re-signs ad-hoc.
     install_name_tool -id "@rpath/$name" "$JRE_LIB/$name"
     if ! otool -l "$JRE_LIB/$name" | grep -A2 LC_RPATH | grep -q "@loader_path"; then
         install_name_tool -add_rpath "@loader_path/." "$JRE_LIB/$name"
