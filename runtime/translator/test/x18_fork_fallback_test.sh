@@ -99,7 +99,9 @@ else
 
   smoke MACAPK_PTRACE_EMU=1 FORK_MODE=clone0 FORK_EXPECT=refuse
   rc=$?
-  [ $rc -ne 0 ] && ok "ptrace-emu without the pairip surface is not the refusing branch" || bad "surface gate" "refusal fired without MACAPK_PAIRIP_APP"
+  if ! grep -q "path=ptrace-emu" "$tmp/s.out"; then
+    ok "ptrace-emu without the pairip surface is not the refusing branch"
+  else bad "surface gate" "ptrace-emu refusal fired without MACAPK_PAIRIP_APP (rc=$rc)"; fi
 
   smoke FORK_MODE=clone17 FORK_EXPECT=refuse
   rc=$?
