@@ -1,0 +1,48 @@
+{
+  "_comment": "Pinned APK set for scripts/smoke.sh. No env-var APK input: every APK is named here with its version and sha256, and smoke.sh refuses (exit 1) on a mismatch. F-Droid files are downloaded from the url into cache_dir (never committed). A sha256 of TODO fails loudly instead of being invented.",
+  "cache_dir": "~/Library/Caches/Droidmac-smoke",
+  "flip_apks": ["animal-drop-sh", "anuto-td"],
+  "apks": [
+    {
+      "id": "animal-drop-sh",
+      "role": "native-unity-game",
+      "label": "Animal Drop (SH)",
+      "version": "0.1.2",
+      "abi": "arm64-v8a only, 18 libs",
+      "path": "~/Projects/animal-drop/SH-0.1.2.apk",
+      "sha256": "56f9043151596619b9a8a9ac9735df2148c4593168ca7d71be8902248a106fe4"
+    },
+    {
+      "id": "anuto-td",
+      "role": "pure-java-control",
+      "label": "Anuto TD",
+      "version": "0.13",
+      "package": "ch.logixisland.anuto",
+      "file": "anuto-0.13.apk",
+      "url": "https://f-droid.org/repo/ch.logixisland.anuto_34.apk",
+      "sha256": "3b57a70201d631d081ff480e8b958a6a7dd6fdc116d611bd1b66e76e3f06ccd9"
+    },
+    {
+      "id": "sgt-puzzles",
+      "role": "native-helper",
+      "label": "Puzzles",
+      "version": "2025-09-12-1919-23762278-fdroid",
+      "package": "name.boyle.chris.sgtpuzzles",
+      "file": "puzzles-149.apk",
+      "url": "https://f-droid.org/repo/name.boyle.chris.sgtpuzzles_149.apk",
+      "sha256": "6b36d5537984523c57984a784156eb853a92c940fded286483687484f3d652e4"
+    },
+    {
+      "id": "anarch-re-arm32",
+      "role": "arm32",
+      "label": "Anarch RE",
+      "version": "4",
+      "package": "dev.serwin.AnarchRE",
+      "file": "anarch-4.apk",
+      "url": "https://f-droid.org/repo/dev.serwin.AnarchRE_4.apk",
+      "sha256": "55fd3ec1aeb953de7c933a835a96ed40ad9579a66ff65ba07f0279e283cb65cd",
+      "env": { "MACAPK_FORCE_ABI": "armeabi-v7a" },
+      "note": "F-Droid ships a universal APK (arm64-v8a, armeabi-v7a, x86, x86_64); the ARM32 path is forced with MACAPK_FORCE_ABI, the runtime's own override."
+    }
+  ]
+}
