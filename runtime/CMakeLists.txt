@@ -187,6 +187,7 @@ set(MACAPK_RUNTIME_SOURCES
     src/cocoa_bridge.mm
     src/native_host_proxy.cpp
     src/proxy_settings.mm
+    src/overlay_editor.mm
     src/gles_bridge.cpp
 )
 # Vendored Ogg Vorbis decoder (public domain). macOS AudioToolbox cannot
@@ -201,6 +202,11 @@ set_source_files_properties(thirdparty/stb_vorbis.c PROPERTIES
 # Per-file ARC links cleanly against the MRC .mm files; the only object that
 # crosses the boundary is a __bridge (no-transfer) NSView pointer.
 set_source_files_properties(src/webview_bridge.mm PROPERTIES
+    COMPILE_OPTIONS "-fobjc-arc")
+# overlay_editor.mm: the overlay window, hint view and their notification
+# observers are held in statics; ARC owns them. Only plain pointers cross into
+# the MRC cocoa_bridge.mm.
+set_source_files_properties(src/overlay_editor.mm PROPERTIES
     COMPILE_OPTIONS "-fobjc-arc")
 # applink_window.mm too: the sign-in window, its WKWebView and delegate live in
 # blocks and a set past the JNI call.

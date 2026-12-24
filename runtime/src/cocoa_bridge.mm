@@ -39,6 +39,10 @@
 #include "sv_layer_policy.h"   // MACAPK_SV_LAYER_AT_CREATE decisions (table-tested)
 #include "vsync_thread_policy.h"   // MACAPK_VSYNC_THREAD tick ownership (debug/vsync_thread_gate.sh)
 #include "host_keymap.h"   // NSEvent -> Android KeyEvent, MACAPK_CMD_AS_CTRL (debug/keyshortcut_gate.sh)
+// P3-OVERLAY-WINDOW begin
+#include "overlay_editor.h"   // overlay child window + F1 hint layer
+namespace macapk { static void MacApkOverlayAttach(NSWindow* w); }
+// P3-OVERLAY-WINDOW end
 
 #include <dlfcn.h>
 #include <mach-o/dyld.h>   // _NSGetExecutablePath -- locate the default Dock icon next to the runtime binary for CLI runs
@@ -1678,6 +1682,7 @@ static void* macapk_create_native_egl_layer_on_main(int* outW, int* outH) {
     macapk_configure_native_egl_layer(ul, view, scale);
     [view.layer addSublayer:ul];
     g_unity_layer = ul;          // single dedicated native-EGL layer slot
+    MacApkOverlayAttach(view.window);   // P3-OVERLAY-WINDOW
     macapk_install_drawable_swizzle();   // MACAPK_DRAWABLE_TRACE diagnostic (inert unless set)
     g_unity_host_view = view;
     std::fprintf(stderr,
@@ -9756,6 +9761,20 @@ static NSString* keybind_active_name(void) {
     return out;
 }
 
+// P3-OVERLAY-WINDOW begin
+static bool MacApkOverlayProfileName(char* out, size_t cap) {
+    NSString* n = keybind_active_name();
+    if (!n.length || !out || cap == 0) return false;
+    std::snprintf(out, cap, "%s", n.UTF8String);
+    return true;
+}
+static void MacApkOverlayAttach(NSWindow* w) {
+    if (!w) return;
+    macapk::overlay::SetProfileNameProvider(MacApkOverlayProfileName);
+    macapk::overlay::Attach((__bridge void*)w);
+}
+// P3-OVERLAY-WINDOW end
+
 // ---- Controls menu: Tilt Control -------------------------------------------
 // One checkable item that turns the arrow keys into a tilt of the virtual
 // device (com.macapk.loader.TiltControl; SensorManager derives every motion
@@ -12394,6 +12413,15 @@ static JNIEnv* MacapkTouchJniEnv() {
 // literal-key-code path.
 - (void)keyDown:(NSEvent*)event {
     if (MacApkIsRotateShortcut(event)) { macapk::CocoaRotateRender(); return; }
+    // P3-OVERLAY-WINDOW: F1 is the host's hint toggle; the guest never sees it.
+    if (macapk::overlay::IsHintKey((__bridge void*)event)) {
+        if (![event isARepeat]) {
+            NSWindow* host = self.window ? self.window : macapk::g_placeholder_window;
+            macapk::MacApkOverlayAttach(host);
+            macapk::overlay::ToggleHints((__bridge void*)host);
+        }
+        return;
+    }
     // v1.0.1658 (review issue 2, clipboard-bridge lane): a fresh keyDown: of
     // THIS key supersedes any pending "late UP" a PREVIOUS Command chord on
     // the same vk left behind. Without this: Cmd+S sets
@@ -12455,6 +12483,7 @@ static JNIEnv* MacapkTouchJniEnv() {
         [self dispatchKeyAction:0 atEvent:event];
 }
 - (void)keyUp:(NSEvent*)event {
+    if (macapk::overlay::IsHintKey((__bridge void*)event)) return;   // P3-OVERLAY-WINDOW: its DOWN was host-handled
     unsigned short vk = [event keyCode];
     if (vk < 128 && g_cmd_chord_down[vk]) {   // its UP went with the DOWN
         g_cmd_chord_down[vk] = false;
