@@ -5529,7 +5529,20 @@ private extension InstallOutcome {
 /// reported STALE and re-staged, so this UI cannot drift from `staleness.sh`.
 public enum RuntimeInstall {
 
-    public enum Variant: String { case legacy, modern }
+    public enum Variant: String {
+        case legacy, modern
+
+        /// Manifests use canonical staged names. Only the shipped guest
+        /// binaries vary, and both must come from the same selection.
+        fileprivate func sourcePath(for staged: String) -> String {
+            switch staged {
+            case "Resources/macapk-runtime", "bin/macapk-elfexec":
+                return self == .legacy ? staged + "-legacy" : staged
+            default:
+                return staged
+            }
+        }
+    }
 
     /// Re-read the shared override on every selection so a running launcher
     /// sees the same change as a newly started helper or app stub.
@@ -5636,8 +5649,8 @@ public enum RuntimeInstall {
 
     // MARK: the payload manifest
 
-    /// Exactly what "the runtime" is, as paths relative to a bundle's
-    /// `Contents/` (and to `stagedRoot`, which has the same shape).
+    /// Exactly what "the runtime" is, as paths relative to `stagedRoot`.
+    /// Variant.sourcePath maps these to the bundle's `Contents/`.
     ///
     /// ⚠ KEEP IN STEP WITH `runtime/scripts/build.sh`'s `sync_payload_into`
     /// pair list. That function is what refreshes a live bundle after a build;
@@ -5792,6 +5805,20 @@ public enum RuntimeInstall {
         "bin/macapk-elfexec",
     ]
 
+    private static func shipsEitherVariant(_ rel: String, in source: URL) -> Bool {
+        [Variant.modern, .legacy].contains { variant in
+            let file = source.appendingPathComponent(variant.sourcePath(for: rel))
+            return FileManager.default.fileExists(atPath: file.path)
+        }
+    }
+
+    // Translator-free builds may omit elfexec entirely. A bundle shipping
+    // only the other variant's helper cannot provide a matching pair.
+    private static func isRequired(_ rel: String, in source: URL) -> Bool {
+        requiredPayload.contains(rel)
+            || (rel == "bin/macapk-elfexec" && shipsEitherVariant(rel, in: source))
+    }
+
     // MARK: source (the payload the control panel ships)
 
     /// Find the control panel's `Contents/` directory -- the install source.
@@ -5800,7 +5827,6 @@ public enum RuntimeInstall {
     /// consulted here; a caller that has AppKit (the stub) passes its own
     /// resolved candidate in `extra`.
     public static func sourceContents(extra: [URL] = []) -> URL? {
-        let fm = FileManager.default
         var candidates: [URL] = []
         if let override = ProcessInfo.processInfo.environment["MACAPK_CANONICAL_APP"],
            !override.isEmpty {
@@ -5829,7 +5855,7 @@ public enum RuntimeInstall {
             // The runtime binary may legitimately be non-executable here (that
             // is what uninstall does to it), so test EXISTENCE, not the bit --
             // otherwise Install could never find the payload it just disabled.
-            if fm.fileExists(atPath: c.appendingPathComponent("Resources/macapk-runtime").path) {
+            if shipsEitherVariant("Resources/macapk-runtime", in: c) {
                 return c
             }
         }
@@ -5910,10 +5936,13 @@ public enum RuntimeInstall {
     }
 
     public static func state(extraSources: [URL] = []) -> State {
+        state(source: sourceContents(extra: extraSources), variant: selectedVariant())
+    }
+
+    private static func state(source src: URL?, variant: Variant) -> State {
         let fm = FileManager.default
-        let src = sourceContents(extra: extraSources)
         let staged = stagedRoot.appendingPathComponent("Resources/macapk-runtime")
-        let bundleRT = src?.appendingPathComponent("Resources/macapk-runtime")
+        let bundleRT = src?.appendingPathComponent(variant.sourcePath(for: "Resources/macapk-runtime"))
         var missingDirs: [String] = []
         if let src {
             for rel in payloadDirs(in: src)
@@ -5930,7 +5959,7 @@ public enum RuntimeInstall {
             bundleRuntimeExecutable: bundleRT.map { fm.isExecutableFile(atPath: $0.path) } ?? false,
             stagedBytes: directoryBytes(stagedRoot),
             missingPayloadDirs: missingDirs,
-            stalePayloadFiles: src.map { staleFiles(source: $0) } ?? [])
+            stalePayloadFiles: src.map { staleFiles(source: $0, variant: variant) } ?? [])
     }
 
     /// Payload files whose (size, mtime) differ between the control panel and
@@ -5967,12 +5996,15 @@ public enum RuntimeInstall {
         "Resources/tools/framework-res.apk",
     ]
 
-    static func staleFiles(source: URL) -> [String] {
+    static func staleFiles(source: URL, variant: Variant) -> [String] {
         let fm = FileManager.default
         var out: [String] = []
         for rel in payload + payloadDirFiles {
-            let s = source.appendingPathComponent(rel)
-            guard let sa = try? fm.attributesOfItem(atPath: s.path) else { continue }
+            let s = source.appendingPathComponent(variant.sourcePath(for: rel))
+            guard let sa = try? fm.attributesOfItem(atPath: s.path) else {
+                if isRequired(rel, in: source) { out.append(rel) }
+                continue
+            }
             guard let da = try? fm.attributesOfItem(
                     atPath: stagedRoot.appendingPathComponent(rel).path) else {
                 out.append(rel); continue          // shipped, but not staged
@@ -6030,10 +6062,12 @@ public enum RuntimeInstall {
         }
         let fm = FileManager.default
 
+        // Snapshot under the install lock, including for the landed-tree check.
+        let variant = selectedVariant()
         // Restore the execute bits we cleared on uninstall FIRST: the copy
         // below preserves mode, so staging a de-executable-bitted payload would
         // produce a staged runtime that cannot be exec'd either.
-        for rel in executablePayload {
+        for rel in executablePayload.map({ variant.sourcePath(for: $0) }) {
             let p = src.appendingPathComponent(rel)
             guard fm.fileExists(atPath: p.path) else { continue }
             if !fm.isExecutableFile(atPath: p.path) {
@@ -6054,9 +6088,10 @@ public enum RuntimeInstall {
         do {
             try fm.createDirectory(at: staging, withIntermediateDirectories: true)
             for rel in payload {
-                let from = src.appendingPathComponent(rel)
+                let shipped = variant.sourcePath(for: rel)
+                let from = src.appendingPathComponent(shipped)
                 guard fm.fileExists(atPath: from.path) else {
-                    if requiredPayload.contains(rel) { missingRequired.append(rel) }
+                    if isRequired(rel, in: src) { missingRequired.append(shipped) }
                     continue
                 }
                 let to = staging.appendingPathComponent(rel)
@@ -6073,7 +6108,7 @@ public enum RuntimeInstall {
                 // same property the app-stub template relies on.
                 if copyfile(from.path, to.path, nil,
                             copyfile_flags_t(COPYFILE_CLONE | COPYFILE_ALL)) != 0 {
-                    throw RegistryError.io("copy \(rel): " + String(cString: strerror(errno)))
+                    throw RegistryError.io("copy \(shipped): " + String(cString: strerror(errno)))
                 }
                 copied += 1
             }
@@ -6193,7 +6228,7 @@ public enum RuntimeInstall {
         // landed tree against the source and refuse rather than report success.
         // The marker is deliberately still in place at this point, so a refusal
         // leaves the runtime uninstalled rather than half-installed.
-        let after = state(extraSources: extraSources)
+        let after = state(source: src, variant: variant)
         if !after.missingPayloadDirs.isEmpty {
             return .failed("the runtime staged without "
                          + after.missingPayloadDirs.joined(separator: ", ")
@@ -6288,7 +6323,9 @@ public enum RuntimeInstall {
 
         var neutralized = 0
         if neutralizeBundleCopy, let src = sourceContents(extra: extraSources) {
-            for rel in executablePayload {
+            // Disable both shipped variants even if the override changes later.
+            let legacy = executablePayload.map { Variant.legacy.sourcePath(for: $0) }
+            for rel in Set(executablePayload + legacy) {
                 let p = src.appendingPathComponent(rel)
                 guard fm.fileExists(atPath: p.path),
                       fm.isExecutableFile(atPath: p.path) else { continue }
