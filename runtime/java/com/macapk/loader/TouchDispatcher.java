@@ -1237,16 +1237,16 @@ public final class TouchDispatcher {
         // across a guest call is how a deadlock gets built by accident.
         VirtualTouchArbiter.Frame f;
         synchronized (TouchDispatcher.class) {
-            if (sArbiter.isActive(keyCode) || sArbiter.activeCount() >= MAX_HELD) return;
-            noteRealInput();                      // a REAL user action
-            f = sArbiter.down(keyCode, px, py, android.os.SystemClock.uptimeMillis());
+            f = V1KeyBindAdapter.down(sArbiter, MAX_HELD, keyCode, px, py,
+                android.os.SystemClock.uptimeMillis(), TouchDispatcher::noteRealInput);
         }
         if (f != null) deliverFrame(f);
     }
 
     /** A bound key went UP: release its pointer. */
     public static void macapkKeyBindUp(int keyCode) {
-        VirtualTouchArbiter.Frame f = sArbiter.up(keyCode, android.os.SystemClock.uptimeMillis());
+        VirtualTouchArbiter.Frame f = V1KeyBindAdapter.up(sArbiter, keyCode,
+            android.os.SystemClock.uptimeMillis());
         if (f != null) deliverFrame(f);
     }
 
@@ -3177,7 +3177,8 @@ public final class TouchDispatcher {
                 // separate content rect keeps one convention, so a binding
                 // captured from a real click round-trips unchanged.
                 if (action == KeyEvent.ACTION_DOWN)
-                    macapkKeyBindDown(keyCode, b.nx * w, b.ny * h);
+                    macapkKeyBindDown(keyCode, V1KeyBindAdapter.surfacePx(b.nx, w),
+                        V1KeyBindAdapter.surfacePx(b.ny, h));
                 else
                     macapkKeyBindUp(keyCode);
                 return;
