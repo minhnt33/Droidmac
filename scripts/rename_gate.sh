@@ -42,10 +42,20 @@ if ((rg_status == 0)); then
     /^\.\/docs\/x18-spike-15\.8\.txt:/ { next }
     /^\.\/docs\/x18-spike-verdict\.md:/ { next }
     /^\.\/(LICENSE|THIRD_PARTY_NOTICES\.txt|CLA\.md|TRADEMARKS\.md):/ { next }
-    /github\.com\/kksimp\/Mac\.apk/ { next }
-    tolower($0) ~ /based on mac\.apk/ { next }
     /^\.\/scripts\/rename_gate\.sh:/ { next }
-    { print }
+    {
+      # Strip only the allowed substrings (upstream URLs, attribution), then
+      # re-test the rest of the line: an allowed token never hides another hit.
+      body = $0
+      sub(/^[^:]*:[0-9]+:/, "", body)
+      gsub(/github\.com\/kksimp\/Mac\.apk[^[:space:]()<>"`\]]*/, "", body)
+      lb = tolower(body)
+      while ((i = index(lb, "based on mac.apk")) > 0) {
+        body = substr(body, 1, i - 1) substr(body, i + 16)
+        lb = tolower(body)
+      }
+      if (body ~ /org\.macapk|"Mac\.apk"|Mac\.apk\/|Mac\.apk\.app|Mac\.apk Location/) print
+    }
   ')"
   if [[ -n "$offenders" ]]; then
     printf '%s\n' "$offenders"
