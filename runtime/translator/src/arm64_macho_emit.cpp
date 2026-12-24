@@ -631,8 +631,11 @@ int emit_arm64_wrapper_dylib(const std::string& out_path,
     auto tramp_insn_count = [&](size_t i) -> size_t {
         size_t off = i * 8;
         size_t high = off >> 12;
-        const bool optional_jni = deferred_jni_onload && exports[i]->name == "JNI_OnLoad";
-        return (high > 0 ? 5 : 4) + (optional_jni ? 4 : 0);
+        const bool is_onload = exports[i]->name == "JNI_OnLoad";
+        const bool optional_jni = deferred_jni_onload && is_onload;
+        // JNI_OnLoad also carries a 3-insn handle check plus a 2-insn
+        // JNI_ERR epilogue (see the trampoline emitter below).
+        return (high > 0 ? 5 : 4) + (is_onload ? 5 : 0) + (optional_jni ? 4 : 0);
     };
     // __text total = constructor + all trampolines.
     uint64_t text_size = ctor_bytes;
@@ -752,7 +755,22 @@ int emit_arm64_wrapper_dylib(const std::string& out_path,
             text.u32(enc_add_imm(16, 16, uint32_t(high), 1));        // add x16, x16, #high, lsl #12
         }
         text.u32(enc_ldr_imm(16, 16, uint32_t(low)));               // ldr x16, [x16, #low]
-        if (deferred_jni_onload && exports[i]->name == "JNI_OnLoad") {
+        const bool is_onload = exports[i]->name == "JNI_OnLoad";
+        // When the constructor's load returned no handle (e.g. the x18 gate
+        // refused arm64 guest code), every targets[] slot is null. A null
+        // JNI_OnLoad would otherwise be branched to (pc=0, JVM SIGSEGV);
+        // return JNI_ERR so HotSpot throws UnsatisfiedLinkError instead.
+        const size_t onload_pre = (high > 0 ? 4u : 3u);
+        const size_t onload_tail = (deferred_jni_onload && is_onload) ? 4u : 0u;
+        if (is_onload) {
+            const uint64_t check_pc = tva + onload_pre * 4;
+            int64_t dh = int64_t(bss_vmaddr >> 12) - int64_t(check_pc >> 12);
+            text.u32(enc_adrp(17, dh));                                  // adrp x17, handle@PAGE
+            text.u32(enc_ldr_imm(17, 17, uint32_t(bss_vmaddr & 0xfff))); // ldr x17, [x17, handle@PAGEOFF]
+            // cbz x17, fail: past the optional hook stub (4) and `br x16` (1)
+            text.u32(enc_cbz(17, int64_t(onload_tail + 2) * 4));
+        }
+        if (deferred_jni_onload && is_onload) {
             // A real post-constructor hook receives the original VM/reserved
             // arguments verbatim. With no hook, JNI specifies version 1.1 as
             // the VM's normal default; no guest initializer is skipped.
@@ -762,6 +780,10 @@ int emit_arm64_wrapper_dylib(const std::string& out_path,
             text.u32(enc_ret());
         }
         text.u32(enc_br(16));                                       // br x16
+        if (is_onload) {
+            text.u32(0x12800000u);                                  // mov w0, #-1 (JNI_ERR)
+            text.u32(enc_ret());
+        }
     }
     if (text.size() != text_size) {
         std::fprintf(stderr,
