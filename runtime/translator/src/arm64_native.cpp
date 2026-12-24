@@ -288,13 +288,14 @@ __attribute__((naked)) static uint64_t macapk_x18_probe_get(void) {
 // This is a faithful-platform-surface fix, app-agnostic: every Bionic guest expects a real
 // x18. Gated while it is measured; the sentinel is the status quo it replaces.
 extern "C" unsigned long __stack_chk_guard;
+static thread_local void** s_x18_guest_tls_block = nullptr;
 static void macapk_x18_install_guest_tls() {
     static const bool s_on = [] {
         const char* e = std::getenv("MACAPK_GUEST_TLS");
         return !(e && e[0] == '0');          // default ON; MACAPK_GUEST_TLS=0 restores the sentinel
     }();
     if (!s_on) return;
-    static thread_local void** s_tls = nullptr;
+    void**& s_tls = s_x18_guest_tls_block;
     if (!s_tls) {
         void** blk = static_cast<void**>(std::calloc(64, sizeof(void*)));
         if (!blk) return;
@@ -371,7 +372,44 @@ extern "C" __attribute__((visibility("default")))
 int __macapk_x18_eager_probe() {
     return macapk_x18_capability_ok() ? 1 : 0;
 }
+
+// Legacy tripwire, called at guest->shim entry points. It only ever tests for
+// zero, never for an expected value: ShadowCallStack guests and
+// MACAPK_GUEST_TLS=0 legitimately leave other values in x18. A zero x18 under
+// the legacy stamp means XNU wiped it. A guest fork child is exempt: it loses
+// x18 by design and runs on the inherited generic rewrite.
+// MACAPK_X18_TRIPWIRE_RANGE=1 (debug only) also requires x18 to point into
+// this thread's guest TLS block.
+extern "C" __attribute__((visibility("default")))
+void __macapk_x18_tripwire(const char* site) {
+    if (!macapk_x18_legacy_variant()) return;
+    const uint64_t x18 = macapk_x18_probe_get();
+    if (macapk_x18_guest_fork_child_unprotected.load(std::memory_order_relaxed)) return;
+    if (x18 == 0) {
+        std::fprintf(stderr,
+            "[x18] TRIPWIRE: x18 == 0 at shim entry (%s) pid=%d; XNU wiped the "
+            "platform register under the legacy stamp. Aborting.\n",
+            site ? site : "?", (int)getpid());
+        std::abort();
+    }
+    static const bool s_range = [] {
+        const char* e = std::getenv("MACAPK_X18_TRIPWIRE_RANGE");
+        return e && e[0] == '1';
+    }();
+    if (!s_range) return;
+    const uint64_t lo = reinterpret_cast<uint64_t>(s_x18_guest_tls_block);
+    if (lo && (x18 < lo || x18 >= lo + 64 * sizeof(void*))) {
+        std::fprintf(stderr,
+            "[x18] TRIPWIRE: x18=0x%llx outside guest TLS block [0x%llx,+0x200) at "
+            "shim entry (%s) pid=%d (MACAPK_X18_TRIPWIRE_RANGE). Aborting.\n",
+            (unsigned long long)x18, (unsigned long long)lo, site ? site : "?",
+            (int)getpid());
+        std::abort();
+    }
+}
 #else
+extern "C" __attribute__((visibility("default")))
+void __macapk_x18_tripwire(const char*) {}
 static bool macapk_x18_capability_ok() { return true; }
 #endif
 

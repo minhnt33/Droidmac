@@ -108,6 +108,10 @@
 #include <vector>
 #include <utility>
 #include "x18_fork.h"
+
+// Defined in arm64_native.cpp. Aborts on x18 == 0 in the legacy variant, unless
+// this process is a guest fork child.
+extern "C" void __macapk_x18_tripwire(const char* site);
 #include <mach-o/loader.h> // mach_header_64 / segment_command_64 -- host-exec-range guard for guest mprotect
 #include <zlib.h>          // libpng IDAT decompression
 #include <png.h>           // host libpng for cocos2d-x PNG decode override
@@ -32476,6 +32480,7 @@ extern "C" int __macapk_arm64_pthread_create(
     const void* attr_in,
     void* (*start)(void*),
     void* arg) {
+    __macapk_x18_tripwire("pthread_create");
     size_t req_stack = 0;
     bool   detached  = false;
     if (attr_in) {
