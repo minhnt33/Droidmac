@@ -1,0 +1,17 @@
+# Canonical order: press joystick, aim, fire; release fire, aim, joystick.
+# Key codes assume joystick=W(51), fire=Space(62), capture freed by Escape(111);
+# scripts/input_replay_check.sh gen writes all 36 press/release orders.
+hostkeydown 51
+sleep 120
+mouserel 12 -7
+mouserel 6 4
+sleep 120
+hostkeydown 62
+sleep 120
+hostkeyup 62
+sleep 120
+hostkeydown 111
+hostkeyup 111
+sleep 120
+hostkeyup 51
+sleep 120

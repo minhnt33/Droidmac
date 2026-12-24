@@ -1,0 +1,5 @@
+[touch] t=1000 act=DOWN(0) n=1 p=0:300.0,800.0
+[touch] t=1100 act=POINTER_DOWN(1) n=2 p=0:300.0,800.0;1:1500.0,500.0
+[touch] t=1110 act=MOVE(0) n=1 p=1:1512.0,493.0
+[touch] t=1400 act=POINTER_UP(1) n=2 p=0:300.0,800.0;1:1512.0,493.0
+[touch] t=1500 act=UP(0) n=1 p=0:300.0,800.0

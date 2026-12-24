@@ -1,0 +1,6 @@
+# Mapped gamepad button: one press, one release. Needs a profile whose gamepad
+# mapping binds `a`; the mapped route must deliver it once (no raw key echo).
+pad a=1
+sleep 150
+pad a=0
+sleep 150

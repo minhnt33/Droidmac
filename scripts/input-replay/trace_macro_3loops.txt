@@ -1,0 +1,6 @@
+[touch] t=2000 act=DOWN(0) n=1 p=0:960.0,540.0
+[touch] t=2050 act=UP(0) n=1 p=0:960.0,540.0
+[touch] t=2300 act=DOWN(0) n=1 p=0:960.0,540.0
+[touch] t=2350 act=UP(0) n=1 p=0:960.0,540.0
+[touch] t=2600 act=DOWN(0) n=1 p=0:960.0,540.0
+[touch] t=2650 act=UP(0) n=1 p=0:960.0,540.0
