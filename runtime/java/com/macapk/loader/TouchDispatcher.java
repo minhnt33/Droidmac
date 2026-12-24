@@ -1250,6 +1250,17 @@ public final class TouchDispatcher {
         if (f != null) deliverFrame(f);
     }
 
+    /** The host window lost key / the app was deactivated: AppKit will not send
+     *  keyUp: for keys still down, so deliver the UP / POINTER_UP of every held
+     *  pointer. Idempotent -- a second call finds nothing held. */
+    public static void macapkKeyBindReleaseAll() {
+        java.util.List<VirtualTouchArbiter.Frame> frames;
+        synchronized (TouchDispatcher.class) {
+            frames = V1KeyBindAdapter.releaseAll(sArbiter, android.os.SystemClock.uptimeMillis());
+        }
+        for (VirtualTouchArbiter.Frame f : frames) deliverFrame(f);
+    }
+
     /** Drop every held pointer without delivering UPs. For teardown paths
      *  (activity finished) where the guest is going away anyway. */
     public static void macapkKeyBindReset() {

@@ -27,4 +27,16 @@ final class V1KeyBindAdapter {
     static VirtualTouchArbiter.Frame up(VirtualTouchArbiter arbiter, int keyCode, long now) {
         return arbiter.up(keyCode, now);
     }
+
+    /** Focus loss: the UP / POINTER_UP frames that release every held pointer, in
+     *  slot order, so the guest never keeps a touch whose key-up AppKit will not
+     *  deliver. Empty when nothing is held, which makes a repeat call a no-op. */
+    static java.util.List<VirtualTouchArbiter.Frame> releaseAll(VirtualTouchArbiter arbiter, long now) {
+        java.util.List<VirtualTouchArbiter.Frame> out = new java.util.ArrayList<>();
+        for (int id : arbiter.activeControlIds()) {
+            VirtualTouchArbiter.Frame f = arbiter.up(id, now);
+            if (f != null) out.add(f);
+        }
+        return out;
+    }
 }

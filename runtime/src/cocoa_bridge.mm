@@ -11136,6 +11136,30 @@ using macapk::hostkey::MacKeyEventToAndroid;
 // Main thread only. Indexed by the Carbon virtual key code.
 static bool g_cmd_chord_down[128];
 
+// Android key codes for the modifiers flagsChanged: reports (KeyEvent.KEYCODE_*_LEFT).
+struct MacApkModifierKey { NSEventModifierFlags flag; int keyCode; };
+static const MacApkModifierKey kMacApkModifierKeys[] = {
+    { NSEventModifierFlagShift,   59  },   // KEYCODE_SHIFT_LEFT
+    { NSEventModifierFlagControl, 113 },   // KEYCODE_CTRL_LEFT
+    { NSEventModifierFlagOption,  57  },   // KEYCODE_ALT_LEFT
+};
+static const NSEventModifierFlags kMacApkTrackedModifierMask =
+    NSEventModifierFlagShift | NSEventModifierFlagControl | NSEventModifierFlagOption;
+
+// Pointer-capture teardown, called on resign-key / deactivate. Idempotent, and
+// safe when nothing is captured.
+static void macapk_capture_release_all(void) {
+    // P3-CAPTURE fills this
+}
+
+// Host focus was lost: AppKit will not deliver the keyUp: / flagsChanged: that
+// would end whatever is still held, so Java releases every arbiter pointer
+// (UP / POINTER_UP frames) and the capture is let go.
+static void macapk_release_held_input(void) {
+    macapk::controls_call("com/macapk/loader/TouchDispatcher", "macapkKeyBindReleaseAll", "()V");
+    macapk_capture_release_all();
+}
+
 // MACAPK_DEBUG_HOSTKEY_FILE=<path> (debug harness, default off): each line the
 // harness appends -- "cmd+v", "cmd+shift+v", "ctrl+a", "v", "cmd+[" -- becomes
 // a synthetic NSEvent keyDown/keyUp pair routed the way NSApplication routes a
@@ -11389,6 +11413,7 @@ static bool MacApkGuestTextTargetActive() {
     // us; the caller's autoreleased NSEvent outlives every callback.
     NSEvent*  _imeKeyEvent;
     BOOL      _imeKeyConsumed; // the input method produced text/composition
+    NSEventModifierFlags _heldMods; // Shift/Control/Option last reported down by flagsChanged:
 }
 
 - (BOOL)acceptsFirstResponder { return YES; }
@@ -11720,23 +11745,60 @@ static int g_tpNextId = 0;
 // tells the mapper every contact is gone (it CANCELs a live hold and forgets them),
 // so no ghost pointer outlives the view that owned it.
 - (void)viewWillMoveToWindow:(NSWindow*)newWindow {
-    if (MacapkTrackpadMultitouchOn()) {
-        NSNotificationCenter* nc = [NSNotificationCenter defaultCenter];
-        if (self.window) {
-            [self macapkTrackpadReset];
-            [nc removeObserver:self name:NSWindowDidResignKeyNotification object:self.window];
-        }
-        if (newWindow) {
-            [nc addObserver:self selector:@selector(macapkWindowResignedKey:)
-                       name:NSWindowDidResignKeyNotification object:newWindow];
-        }
+    NSNotificationCenter* nc = [NSNotificationCenter defaultCenter];
+    if (self.window) {
+        if (MacapkTrackpadMultitouchOn()) [self macapkTrackpadReset];
+        [self macapkReleaseHeldInput];
+        [nc removeObserver:self name:NSWindowDidResignKeyNotification object:self.window];
+        [nc removeObserver:self name:NSApplicationDidResignActiveNotification object:nil];
+    }
+    if (newWindow) {
+        [nc addObserver:self selector:@selector(macapkWindowResignedKey:)
+                   name:NSWindowDidResignKeyNotification object:newWindow];
+        [nc addObserver:self selector:@selector(macapkWindowResignedKey:)
+                   name:NSApplicationDidResignActiveNotification object:nil];
     }
     [super viewWillMoveToWindow:newWindow];
 }
 
 - (void)macapkWindowResignedKey:(NSNotification*)note {
     (void)note;
-    [self macapkTrackpadReset];
+    if (MacapkTrackpadMultitouchOn()) [self macapkTrackpadReset];
+    [self macapkReleaseHeldInput];
+}
+
+// Held Shift/Control/Option get their UP (the flagsChanged: that would end them
+// is not delivered once focus is gone), then every arbiter pointer and the
+// pointer capture are released.
+- (void)macapkReleaseHeldInput {
+    const NSEventModifierFlags held = _heldMods;
+    _heldMods = 0;
+    for (const MacApkModifierKey& m : kMacApkModifierKeys) {
+        if (held & m.flag)
+            [self dispatchKeyRawAction:1 keyCode:m.keyCode unicode:0 meta:0 repeat:NO];
+    }
+    macapk_release_held_input();
+}
+
+// Shift / Control / Option are not keyDown: events: AppKit reports every change
+// of the modifier set through flagsChanged:, so derive each key's DOWN/UP from
+// the delta against the flags seen last. It goes through the same JNI door as
+// keyDown:, i.e. the binding check runs before the app sees the key. Command
+// is the app-menu modifier and is not forwarded here.
+- (void)flagsChanged:(NSEvent*)event {
+    const NSEventModifierFlags now = [event modifierFlags] & kMacApkTrackedModifierMask;
+    const NSEventModifierFlags changed = now ^ _heldMods;
+    _heldMods = now;
+    if (!changed) return;
+    int meta = 0;
+    if (now & NSEventModifierFlagShift)   meta |= macapk::hostkey::kMetaShiftOn;
+    if (now & NSEventModifierFlagOption)  meta |= macapk::hostkey::kMetaAltOn;
+    if (now & NSEventModifierFlagControl) meta |= macapk::hostkey::kMetaCtrlOn;
+    for (const MacApkModifierKey& m : kMacApkModifierKeys) {
+        if (!(changed & m.flag)) continue;
+        [self dispatchKeyRawAction:(now & m.flag) ? 0 : 1
+                           keyCode:m.keyCode unicode:0 meta:meta repeat:NO];
+    }
 }
 
 - (void)macapkTrackpadReset {

@@ -129,6 +129,11 @@ public final class VirtualTouchArbiter {
         return f;
     }
 
+    /** Control ids of every held pointer, in slot order (a snapshot). */
+    public synchronized int[] activeControlIds() {
+        return java.util.Arrays.copyOf(slotControl, count);
+    }
+
     /** Drop every pointer without producing events (teardown). */
     public synchronized void reset() {
         count = 0;
