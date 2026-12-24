@@ -119,5 +119,28 @@ check "8 non-Mach-O files ignored exits 0" 0 "" -- bash "$AUDIT" "$b"
 # 9 usage error
 check "9 nonexistent bundle exits 2" 2 "" -- bash "$AUDIT" "$T/does-not-exist.app"
 
+# 10 variant SDK stamps: -legacy must be sdk 12, canonical sdk 26
+mk_variant() { # <bundle> <rel> <sdk>
+  mk_lib "$1/Contents/$2" 15.0
+  vtool -set-build-version macos 15.0 "$3" -replace -output "$1/Contents/$2.tmp" "$1/Contents/$2" >/dev/null 2>&1 && mv "$1/Contents/$2.tmp" "$1/Contents/$2"
+}
+b=$(mk_bundle variants_ok)
+mkdir -p "$b/Contents/bin"
+mk_variant "$b" bin/macapk-elfexec-legacy 12.0
+mk_variant "$b" bin/macapk-elfexec 26.1
+sign_all "$b"; codesign -f -s - "$b"/Contents/bin/* >/dev/null 2>&1
+check "10a legacy sdk 12 + canonical sdk 26 exits 0" 0 "" -- bash "$AUDIT" "$b"
+b=$(mk_bundle variants_swapped)
+mkdir -p "$b/Contents/bin"
+mk_variant "$b" bin/macapk-elfexec-legacy 26.1
+mk_variant "$b" bin/macapk-elfexec 26.1
+sign_all "$b"; codesign -f -s - "$b"/Contents/bin/* >/dev/null 2>&1
+check "10b legacy file with sdk 26 exits 1" 1 "must be sdk 12" -- bash "$AUDIT" "$b"
+b=$(mk_bundle variants_canon12)
+mkdir -p "$b/Contents/bin"
+mk_variant "$b" bin/macapk-elfexec 12.0
+sign_all "$b"; codesign -f -s - "$b"/Contents/bin/* >/dev/null 2>&1
+check "10c canonical file with sdk 12 exits 1" 1 "must be sdk 26" -- bash "$AUDIT" "$b"
+
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

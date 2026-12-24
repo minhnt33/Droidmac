@@ -426,6 +426,12 @@ for image in "${guests[@]}"; do
     codesign --verify --strict "$image"
     "$PROJECT_DIR/debug/entitlements_check.sh" "$image"
 done
+# P2-AUDIT-VARIANTS: minos <= 15.0, no Homebrew paths, and the variant SDK
+# stamps (-legacy = sdk 12, canonical = sdk 26) on the final signed bundle.
+if ! "$PROJECT_DIR/scripts/audit_bundle_deps.sh" "$APP"; then
+    echo "ERROR: audit_bundle_deps.sh failed on $APP -- refusing to ship" >&2
+    exit 1
+fi
 # The app stub too: without its device entitlements macOS refuses every app's
 # camera and microphone with no prompt (see the stub's signing above), and
 # nothing else would notice.
